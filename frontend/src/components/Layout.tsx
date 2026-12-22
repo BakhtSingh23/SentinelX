@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import { api } from '../lib/api'
 import { useAuth } from '../state/auth'
 import { useStream } from '../state/stream'
+import { DEMO_MODE } from '../demo'
 import {
   IconActivity,
   IconAlert,
@@ -35,6 +36,21 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
 }
 
 function LiveIndicator() {
+  if (DEMO_MODE) {
+    // A recording has no stream. Saying LIVE here would be a lie on the first screen a
+    // reviewer opens.
+    return (
+      <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1">
+        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+        <span className="text-[10px] font-semibold tracking-[0.14em] text-amber-300">RECORDED</span>
+        <span className="text-[10px] text-amber-200/70">static snapshot</span>
+      </div>
+    )
+  }
+  return <StreamIndicator />
+}
+
+function StreamIndicator() {
   const { status, lastEventAt } = useStream()
   const [tick, setTick] = useState(0)
   useEffect(() => {

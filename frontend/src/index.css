@@ -88,3 +88,13 @@
     background-size: 22px 22px;
   }
 }
+
+/* Recorded-demo build: the banner is sticky at the top, so the sticky header and the
+   sidebar start below it instead of sliding underneath. */
+.demo-mode header.sticky {
+  top: 33px;
+}
+.demo-mode aside.sticky {
+  top: 33px;
+  height: calc(100vh - 33px);
+}

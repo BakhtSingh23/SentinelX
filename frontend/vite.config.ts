@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // GitHub Pages serves the project under /SentinelX/, so the demo build needs that base.
+  base: mode === 'demo' ? '/SentinelX/' : '/',
   plugins: [react()],
   server: {
     port: 5173,
@@ -23,4 +25,4 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: false,
   },
-})
+}))
