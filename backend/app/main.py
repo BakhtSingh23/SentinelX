@@ -10,7 +10,21 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.deps import require_analyst
-from app.api.v1 import alerts, auth, events, evidence, health, incidents, ml, overview, pcaps, rules, ws
+from app.api.v1 import (
+    alerts,
+    auth,
+    events,
+    evidence,
+    health,
+    incidents,
+    intel,
+    ml,
+    overview,
+    pcaps,
+    response,
+    rules,
+    ws,
+)
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.core.seed import seed_initial_users, seed_lab_assets
@@ -71,6 +85,8 @@ def create_app() -> FastAPI:
     app.include_router(incidents.router, prefix="/api/v1", dependencies=[Depends(require_analyst)])
     app.include_router(overview.router, prefix="/api/v1", dependencies=[Depends(require_analyst)])
     app.include_router(ml.router, prefix="/api/v1", dependencies=[Depends(require_analyst)])
+    app.include_router(intel.router, prefix="/api/v1", dependencies=[Depends(require_analyst)])
+    app.include_router(response.router, prefix="/api/v1", dependencies=[Depends(require_analyst)])
     app.include_router(evidence.router, prefix="/api/v1", dependencies=[Depends(require_analyst)])
     return app
 

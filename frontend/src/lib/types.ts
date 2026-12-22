@@ -221,3 +221,73 @@ export type StreamMessage =
   | { type: 'heartbeat' }
   | { type: 'error'; detail: string }
   | { type: 'alert.created' | 'alert.updated'; stream_id: string; alert: Alert }
+
+export interface EvidenceArtifact {
+  id: string
+  artifact_type: 'pcap_slice' | 'zeek_json' | 'pdf_report'
+  file_path: string
+  sha256: string
+  size_bytes: number
+  metadata_json: Record<string, unknown>
+  created_at: string
+}
+
+export interface EvidenceCollection {
+  incident_id: string
+  artifacts: EvidenceArtifact[]
+  warnings: string[]
+}
+
+export interface ReportResult {
+  incident_id: string
+  filename: string
+  sha256: string
+  size_bytes: number
+  download_path: string
+}
+
+export type ResponseActionStatus = 'pending_approval' | 'approved' | 'rejected' | 'executed' | 'failed'
+
+export interface ResponseAction {
+  id: string
+  incident_id: string
+  action_type: 'block_ip' | 'unblock_ip'
+  target_ip: string
+  status: ResponseActionStatus
+  reason: string
+  requested_by: string | null
+  approved_by: string | null
+  execution_result: Record<string, unknown>
+  created_at: string
+  updated_at: string
+}
+
+export interface IntelVerdict {
+  provider: string
+  is_malicious: boolean
+  score: number
+  summary: Record<string, unknown>
+  error: string | null
+}
+
+export interface IntelResult {
+  indicator: string
+  indicator_type: 'ip' | 'domain'
+  is_malicious: boolean
+  score: number
+  cached: boolean
+  providers: string[]
+  skipped: string[]
+  errors: Record<string, string>
+  checked_at: string
+  verdicts: IntelVerdict[]
+}
+
+export interface IntelFeedStatus {
+  local_feed_path: string
+  local_feed_entries: number
+  providers: string[]
+  remote_enabled: boolean
+  cache_ttl_hours: number
+  note: string
+}

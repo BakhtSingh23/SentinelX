@@ -57,6 +57,18 @@ class Settings(BaseSettings):
     lab_victim_ip: str = "172.28.20.10"
     lab_attacker_ip: str = "172.28.10.10"
 
+    # Threat intelligence
+    intel_remote_enabled: bool = True
+    intel_cache_ttl_hours: int = Field(default=24, ge=1, le=720)
+    intel_request_timeout_seconds: float = Field(default=8.0, gt=0, le=60)
+    intel_local_feed_path: Path = Path("/app/rules/intel/local_feed.csv")
+    abuseipdb_api_key: str = ""
+    otx_api_key: str = ""
+
+    # Response actions
+    firewall_driver: str = "file"
+    firewall_blocklist_path: Path = Path("/var/lib/sentinelx/firewall/blocked.json")
+
     # Replay integration
     zeek_replay_queue: str = "stream:pcap_jobs"
 

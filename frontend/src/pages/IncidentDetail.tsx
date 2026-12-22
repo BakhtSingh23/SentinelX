@@ -11,6 +11,7 @@ import type {
   TimelineEntry,
 } from '../lib/types'
 import AttackGraph2D, { EdgeSummary } from '../components/AttackGraph2D'
+import CaseWorkbench from '../components/CaseWorkbench'
 import {
   EmptyState,
   ErrorState,
@@ -516,6 +517,8 @@ export default function IncidentDetail() {
               </div>
             </dl>
           </section>
+
+          <CaseWorkbench incident={detail} onChanged={load} />
 
           <section className="panel">
             <div className="panel-header">

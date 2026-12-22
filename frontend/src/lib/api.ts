@@ -1,5 +1,11 @@
 import type {
   Alert,
+  EvidenceArtifact,
+  EvidenceCollection,
+  IntelFeedStatus,
+  IntelResult,
+  ReportResult,
+  ResponseAction,
   AlertSummary,
   HealthResponse,
   IncidentDetail,
@@ -194,6 +200,71 @@ export const api = {
   },
   eventSummary: () => request<{ total: number; by_log_type: Record<string, number> }>('/api/v1/events/summary'),
   mlModels: () => request<ModelVersion[]>('/api/v1/ml/models'),
+
+  intelFeed: () => request<IntelFeedStatus>('/api/v1/intel/feed'),
+  intelLookup: (indicator: string) =>
+    request<IntelResult>(`/api/v1/intel/lookup?indicator=${encodeURIComponent(indicator)}`),
+  intelIncident: (id: string) =>
+    request<{ incident_id: string; indicator_count: number; results: IntelResult[] }>(
+      `/api/v1/intel/incidents/${id}`,
+    ),
+  enrichIncident: (id: string) =>
+    request<{ alerts_updated: number; indicator_count: number; malicious_indicators: string[]; results: IntelResult[] }>(
+      `/api/v1/intel/incidents/${id}/enrich`,
+      { method: 'POST' },
+    ),
+
+  evidence: (id: string) => request<EvidenceArtifact[]>(`/api/v1/incidents/${id}/evidence`),
+  collectEvidence: (id: string) =>
+    request<EvidenceCollection>(`/api/v1/incidents/${id}/evidence`, { method: 'POST' }),
+  generateReport: (id: string) =>
+    request<ReportResult>(`/api/v1/incidents/${id}/report`, { method: 'POST' }),
+
+  responseActions: (id: string) => request<ResponseAction[]>(`/api/v1/incidents/${id}/response`),
+  proposeResponse: (id: string, body: { target_ip: string; reason: string; action_type?: string }) =>
+    request<ResponseAction>(`/api/v1/incidents/${id}/response`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  approveResponse: (id: string, note = '') =>
+    request<ResponseAction>(`/api/v1/response/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    }),
+  rejectResponse: (id: string, note = '') =>
+    request<ResponseAction>(`/api/v1/response/${id}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    }),
+}
+
+/**
+ * Download a protected artifact. The token lives in localStorage, not a cookie, so a
+ * plain <a href> would arrive unauthenticated; fetch it with the bearer header and hand
+ * the bytes to the browser as a blob instead.
+ */
+export async function downloadArtifact(path: string, filename: string): Promise<void> {
+  const token = tokenStore.access
+  const res = await fetch(path, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  if (!res.ok) {
+    let detail = `Download failed (${res.status})`
+    try {
+      const body = (await res.json()) as { detail?: string }
+      if (body?.detail) detail = body.detail
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiError(res.status, detail)
+  }
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
 }
 
 export interface ModelVersion {

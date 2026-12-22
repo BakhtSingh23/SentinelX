@@ -1,0 +1,17 @@
+# SentinelX local threat-intel feed
+#
+# This is the offline half of the intel pipeline. It answers lookups with no network
+# call, so it works in an air-gapped deployment and it is the only provider consulted
+# for internal (RFC1918) addresses -- an internal address sent to a third-party API is
+# a disclosure, not an enrichment.
+#
+# Columns: indicator,type,category,score,description,source
+#   type    ip | domain | any
+#   score   0-100 confidence that the indicator is malicious
+#   source  where the row came from; "operator" rows are written by the analyst team,
+#           "lab-fixture" rows describe hosts in the demo lab, not the public internet
+#
+# Refresh a remote blocklist into this file with scripts/update_intel_feed.py.
+indicator,type,category,score,description,source
+172.28.10.10,ip,lab-red-team,85,Designated attacker host in the SentinelX demo lab,lab-fixture
+172.28.10.20,ip,lab-red-team,60,Second attacker host used for multi-source scenarios,lab-fixture
