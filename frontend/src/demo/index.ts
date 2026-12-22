@@ -35,8 +35,13 @@ function find(url: string): Recorded | null {
   if (table[key]) return table[key]
   const path = key.split('?')[0]
   const candidates = Object.keys(table).filter((k) => k.split('?')[0] === path)
-  if (candidates.length === 1) return table[candidates[0]]
-  return null
+  if (candidates.length === 0) return null
+  // The recording is static, so a different filter set on the same collection is answered
+  // with the widest recorded response for that path rather than a 404 that would empty a
+  // screen. The banner already tells the reader nothing here is live.
+  return candidates
+    .map((candidate) => table[candidate])
+    .sort((a, b) => JSON.stringify(b.body).length - JSON.stringify(a.body).length)[0]
 }
 
 function json(body: unknown, status = 200): Response {
@@ -47,6 +52,45 @@ function json(body: unknown, status = 200): Response {
 }
 
 const MISSES: string[] = []
+
+/**
+ * A recording taken an hour ago would render every timestamp as "47m ago" and every rate as
+ * zero, which reads as a broken console rather than a recording. Shift the recorded instants
+ * forward so the session looks like it just happened. Only timestamp strings move; ids,
+ * counters and hashes are untouched, and the banner still says this is a replay.
+ */
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/
+
+const CLOCK_SHIFT_MS = (() => {
+  // Anchor on the newest alert in the recording: that is the activity a reader judges the
+  // session by, and it avoids the response envelopes and row update stamps, which carry the
+  // moment of capture rather than the moment of the event.
+  let newest = 0
+  for (const [key, value] of Object.entries(table)) {
+    if (!key.startsWith('/api/v1/alerts')) continue
+    if (!Array.isArray(value.body)) continue
+    for (const row of value.body as { last_seen?: string }[]) {
+      if (row.last_seen) newest = Math.max(newest, new Date(row.last_seen).getTime())
+    }
+  }
+  return newest > 0 ? Date.now() - 60_000 - newest : 0
+})()
+
+function shiftClock(value: unknown): unknown {
+  if (typeof value === 'string') {
+    if (!ISO_INSTANT.test(value)) return value
+    const moved = new Date(value).getTime() + CLOCK_SHIFT_MS
+    return new Date(moved).toISOString()
+  }
+  if (Array.isArray(value)) return value.map(shiftClock)
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [key, inner] of Object.entries(value as Record<string, unknown>)) out[key] = shiftClock(inner)
+    return out
+  }
+  return value
+}
+
 
 export function installDemoBackend(): void {
   if (!DEMO_MODE) return
@@ -87,7 +131,7 @@ export function installDemoBackend(): void {
     if (hit) {
       // A tiny delay so the interface behaves like a request is happening.
       await new Promise((resolve) => setTimeout(resolve, 30))
-      return json(hit.body, hit.status)
+      return json(shiftClock(hit.body), hit.status)
     }
 
     if (MUTATING.test(method)) {

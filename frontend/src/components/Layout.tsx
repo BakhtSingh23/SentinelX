@@ -19,7 +19,7 @@ import {
 
 const NAV = [
   { to: '/', label: 'Overview', icon: IconGrid, end: true },
-  { to: '/alerts', label: 'Live alerts', icon: IconAlert },
+  { to: '/alerts', label: DEMO_MODE ? 'Alerts' : 'Live alerts', icon: IconAlert },
   { to: '/incidents', label: 'Incidents', icon: IconLayers },
   { to: '/attack', label: "ATT&CK", icon: IconCrosshair },
   { to: '/intel', label: 'Threat intel', icon: IconGlobe },
@@ -27,8 +27,16 @@ const NAV = [
 ]
 
 const TITLES: Record<string, { title: string; subtitle: string }> = {
-  '/': { title: 'Operations overview', subtitle: 'Live pipeline state across the lab' },
-  '/alerts': { title: 'Live alerts', subtitle: 'Streaming detections from the rule and ML engines' },
+  '/': {
+    title: 'Operations overview',
+    subtitle: DEMO_MODE ? 'Pipeline state at the moment this session was recorded' : 'Live pipeline state across the lab',
+  },
+  '/alerts': {
+    title: DEMO_MODE ? 'Alerts' : 'Live alerts',
+    subtitle: DEMO_MODE
+      ? 'Recorded detections from the rule and ML engines'
+      : 'Streaming detections from the rule and ML engines',
+  },
   '/incidents': { title: 'Incidents', subtitle: 'Correlated cases, ranked by risk' },
   '/attack': { title: 'ATT&CK coverage', subtitle: 'Techniques the rules map to, and what has fired' },
   '/intel': { title: 'Threat intelligence', subtitle: 'Indicator enrichment for external addresses' },

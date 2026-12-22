@@ -9,6 +9,10 @@ indicators, and block a host once a second person approves it.
 It runs as a Docker Compose stack on one machine, with a staged attack in an isolated lab so
 the whole pipeline can be demonstrated end to end.
 
+**Recorded demo:** https://bakhtsingh23.github.io/SentinelX/ - a static recording of a real
+session, replayed from stored responses. No backend runs behind it, every screen carries a
+banner saying so, and actions that would change state are refused rather than faked.
+
 ![Overview](docs/screenshots/02-overview.png)
 
 ## What this is honest about

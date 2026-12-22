@@ -12,6 +12,7 @@ import type {
 } from '../lib/types'
 import AttackGraph2D, { EdgeSummary } from '../components/AttackGraph2D'
 import CaseWorkbench from '../components/CaseWorkbench'
+import { DEMO_MODE } from '../demo'
 import {
   EmptyState,
   ErrorState,
@@ -395,7 +396,7 @@ export default function IncidentDetail() {
                     onClick={() => setCursor(cursorRange.max)}
                     title="Jump to the end of the incident"
                   >
-                    Live
+                    {DEMO_MODE ? 'End' : 'Live'}
                   </button>
                 </div>
               </div>
