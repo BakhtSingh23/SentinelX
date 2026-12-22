@@ -153,3 +153,13 @@ def refresh(
 @router.get("/me", response_model=UserOut)
 def me(user: CurrentUser) -> Any:
     return UserOut.from_user(user)
+
+
+@router.get("/users", response_model=list[UserOut])
+def list_users(
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> Any:
+    """Active accounts, for the incident assignment picker."""
+    users = db.scalars(select(User).where(User.is_active.is_(True)).order_by(User.username)).all()
+    return [UserOut.from_user(u) for u in users]

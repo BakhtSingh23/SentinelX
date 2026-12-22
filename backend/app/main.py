@@ -10,10 +10,10 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.deps import require_analyst
-from app.api.v1 import alerts, auth, events, health, pcaps, rules, ws
+from app.api.v1 import alerts, auth, events, health, incidents, pcaps, rules, ws
 from app.core.config import get_settings
 from app.core.db import SessionLocal
-from app.core.seed import seed_initial_users
+from app.core.seed import seed_initial_users, seed_lab_assets
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [api] %(message)s")
 logger = logging.getLogger("sentinelx.api")
@@ -32,6 +32,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     try:
         with SessionLocal() as db:
             seed_initial_users(db, settings)
+            seed_lab_assets(db, settings)
     except Exception as exc:
         # The API still starts: /health reports the database as unreachable, which is
         # more useful to an operator than a container that refuses to boot.
@@ -67,6 +68,7 @@ def create_app() -> FastAPI:
     app.include_router(events.router, prefix="/api/v1", dependencies=[Depends(require_analyst)])
     app.include_router(alerts.router, prefix="/api/v1", dependencies=[Depends(require_analyst)])
     app.include_router(rules.router, prefix="/api/v1", dependencies=[Depends(require_analyst)])
+    app.include_router(incidents.router, prefix="/api/v1", dependencies=[Depends(require_analyst)])
     return app
 
 

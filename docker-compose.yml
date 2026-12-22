@@ -121,6 +121,38 @@ services:
       - platform_net
 
   # ---------------------------------------------------------------------------
+  # Correlation: groups alerts into incidents and scores their risk.
+  # ---------------------------------------------------------------------------
+  correlation-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sentinelx}:${POSTGRES_PASSWORD:-sentinelx_dev_pw}@postgres:5432/${POSTGRES_DB:-sentinelx}
+      REDIS_URL: redis://redis:6379/0
+      PLAYBOOKS_DIR: /app/rules/playbooks
+    command: ["python", "-m", "app.workers.correlation_worker"]
+    volumes:
+      - ./rules:/app/rules:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - platform_net
+
+  # ---------------------------------------------------------------------------
   # Air-gapped Isolated Lab (internal: true -> zero external internet or
   # platform_net access from attacker, benign-gen, victim, or sensor)
   # ---------------------------------------------------------------------------

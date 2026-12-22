@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.core.security import hash_password
 from app.models.base import UserRole
-from app.models.tables import User
+from app.models.tables import Asset, User
 
 logger = logging.getLogger("sentinelx.seed")
 
@@ -69,4 +69,29 @@ def seed_initial_users(db: Session, settings: Settings) -> list[str]:
     if created:
         db.commit()
         logger.info("Seeded accounts: %s", ", ".join(created))
+    return created
+
+
+def seed_lab_assets(db: Session, settings: Settings) -> list[str]:
+    """Register the lab hosts as assets so risk scoring has a real criticality.
+
+    Without this every host would default to criticality 3 and the asset component
+    of the risk score would carry no information.
+    """
+    seeds = [
+        (settings.lab_victim_ip, "victim-lab", "lab", 5, ["crown-jewel", "lab"]),
+        (settings.lab_attacker_ip, "attacker-lab", "lab", 1, ["adversary-simulator", "lab"]),
+        ("172.28.10.20", "benign-lab", "lab", 2, ["background-traffic", "lab"]),
+    ]
+    created: list[str] = []
+    for ip, hostname, zone, criticality, tags in seeds:
+        if not ip:
+            continue
+        if db.scalar(select(Asset).where(Asset.ip == ip)) is not None:
+            continue
+        db.add(Asset(ip=ip, hostname=hostname, zone=zone, criticality=criticality, tags=tags))
+        created.append(ip)
+    if created:
+        db.commit()
+        logger.info("Seeded lab assets: %s", ", ".join(created))
     return created

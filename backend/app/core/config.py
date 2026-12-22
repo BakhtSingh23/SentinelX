@@ -54,9 +54,15 @@ class Settings(BaseSettings):
 
     # Lab safety CIDRs
     lab_allowed_cidrs: str = "172.28.10.0/24,172.28.20.0/24"
+    lab_victim_ip: str = "172.28.20.10"
+    lab_attacker_ip: str = "172.28.10.10"
 
     # Replay integration
     zeek_replay_queue: str = "stream:pcap_jobs"
+
+    # Correlation and playbooks
+    correlation_window_seconds: int = Field(default=900, ge=60, le=86400)
+    playbooks_dir: Path = Path("/app/rules/playbooks")
 
     @property
     def max_pcap_upload_bytes(self) -> int:

@@ -1,5 +1,5 @@
 .PHONY: help up down build logs ps migrate pcap-sample verify-zeek test test-local \
-        demo demo-watch demo-status demo-down alerts reset clean
+        demo demo-watch demo-status demo-down alerts incidents reset clean
 
 COMPOSE = docker compose
 DEMO_COMPOSE = $(COMPOSE) -f docker-compose.yml -f docker-compose.demo.yml
@@ -8,9 +8,10 @@ API = http://localhost:8000
 help:
 	@echo "SentinelX targets"
 	@echo "  make demo         build and start the full platform plus the staged lab attack"
-	@echo "  make demo-watch   follow the attacker, rule worker and ingestor logs"
+	@echo "  make demo-watch   follow the attacker, rule worker, correlation and ingestor logs"
 	@echo "  make demo-status  show alert and incident counts for the running demo"
 	@echo "  make alerts       print the newest alerts as JSON from the API"
+	@echo "  make incidents    print the incidents the demo produced, with risk scores"
 	@echo "  make up           start the platform (attacker armed but idle)"
 	@echo "  make test         run the pytest suite in a throwaway backend container"
 	@echo "  make test-local   run the pytest suite on the host (no Docker needed)"
@@ -60,7 +61,7 @@ demo:
 	@echo "  Counts:   make demo-status"
 
 demo-watch:
-	$(DEMO_COMPOSE) logs -f --tail=50 attacker rule-worker ingestor
+	$(DEMO_COMPOSE) logs -f --tail=50 attacker rule-worker correlation-worker ingestor
 
 demo-status:
 	@echo "== alerts =="
@@ -70,6 +71,9 @@ demo-status:
 
 alerts:
 	@curl -fsS "$(API)/api/v1/alerts?limit=20" | python3 -m json.tool
+
+incidents:
+	@curl -fsS "$(API)/api/v1/incidents?limit=20" | python3 -m json.tool
 
 demo-down:
 	$(DEMO_COMPOSE) down
