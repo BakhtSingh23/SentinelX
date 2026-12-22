@@ -136,6 +136,9 @@ class GraphEdge(BaseModel):
     flows: int
     orig_bytes: int
     resp_bytes: int
+    # True for edges derived from a scan alert's own sample of swept hosts, rather
+    # than from an alert attributed to that exact destination.
+    sampled: bool = False
 
 
 class IncidentGraph(BaseModel):

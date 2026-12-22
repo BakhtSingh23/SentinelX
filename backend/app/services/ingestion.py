@@ -102,7 +102,9 @@ def event_to_row(ev: NormalizedEvent) -> dict[str, object]:
 def batch_insert_events(db: Session, events: Sequence[NormalizedEvent]) -> int:
     """Idempotently bulk-insert NormalizedEvents into zeek_events (dedup via event_id).
 
-    Returns number of rows newly inserted (duplicates silently skipped).
+    Returns number of rows newly inserted (duplicates silently skipped). Counted
+    with RETURNING because drivers report rowcount as -1 for some multi-row
+    inserts, which would make the ingest metric meaningless.
     """
     if not events:
         return 0
@@ -111,7 +113,8 @@ def batch_insert_events(db: Session, events: Sequence[NormalizedEvent]) -> int:
         pg_insert(ZeekEvent)
         .values(rows)
         .on_conflict_do_nothing(index_elements=["event_id"])
+        .returning(ZeekEvent.id)
     )
-    result = db.execute(stmt)
+    inserted = len(db.execute(stmt).all())
     db.commit()
-    return int(result.rowcount or 0)
+    return inserted

@@ -181,15 +181,30 @@ def test_closed_incidents_never_absorb_new_alerts() -> None:
 
 
 def test_stronger_host_overlap_wins() -> None:
-    weak = _incident({"172.28.20.10"}, first=NOW, last=NOW)
+    weak = _incident({"172.28.10.10"}, first=NOW, last=NOW)
     strong = _incident({"172.28.10.10", "172.28.20.10"}, first=NOW, last=NOW)
     assert choose_incident(_alert(), [weak, strong]) == strong.incident_id
 
 
 def test_most_recently_active_incident_breaks_a_tie() -> None:
-    older = _incident({"172.28.20.10"}, first=NOW - timedelta(minutes=10), last=NOW - timedelta(minutes=5))
-    newer = _incident({"172.28.20.10"}, first=NOW - timedelta(minutes=4), last=NOW - timedelta(minutes=1))
+    hosts = {"172.28.10.10", "172.28.20.10"}
+    older = _incident(hosts, first=NOW - timedelta(minutes=10), last=NOW - timedelta(minutes=5))
+    newer = _incident(hosts, first=NOW - timedelta(minutes=4), last=NOW - timedelta(minutes=1))
     assert choose_incident(_alert(), [older, newer]) == newer.incident_id
+
+
+def test_a_different_source_against_the_same_victim_starts_a_new_incident() -> None:
+    """Sharing the victim is not enough: two actors hitting one host are two cases."""
+    incident = _incident({"172.28.10.10", "172.28.20.10"}, first=NOW, last=NOW)
+    other_actor = _alert(src="172.28.10.20")
+    assert choose_incident(other_actor, [incident]) is None
+
+
+def test_sourceless_alert_falls_back_to_host_overlap() -> None:
+    """A SYN flood with spoofed origins is reported without a source address."""
+    incident = _incident({"172.28.20.10"}, first=NOW, last=NOW)
+    spoofed = _alert(src=None, dst="172.28.20.10", stage="dos")
+    assert choose_incident(spoofed, [incident]) == incident.incident_id
 
 
 def test_unrelated_hosts_never_group() -> None:

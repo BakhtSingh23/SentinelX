@@ -188,14 +188,18 @@ def choose_incident(
 ) -> uuid.UUID | None:
     """Pick the incident this alert belongs to, or None for a new one.
 
-    An alert joins an incident when they share at least one host and the alert
-    falls inside the incident's window: no earlier than ``window_seconds`` before
-    the incident started and no later than ``window_seconds`` after it was last
-    active. Closed incidents never absorb new alerts.
+    Correlation is actor-centric: an alert joins an incident when the alert's
+    *source* is already part of that incident and the alert falls inside the
+    incident's time window. Sharing only the victim is not enough, because two
+    unrelated sources hitting the same host are two cases, not one.
 
-    Ties break on host overlap first (two shared hosts is a stronger signal than
-    one), then on the most recently active incident, so a burst of related alerts
-    keeps landing in the same case rather than spawning siblings.
+    Alerts with no source address (a SYN flood with spoofed origins is reported
+    without one) fall back to host overlap.
+
+    Closed incidents never absorb new alerts. Ties break on host overlap first
+    (two shared hosts is a stronger signal than one), then on the most recently
+    active incident, so a burst of related alerts keeps landing in the same case
+    rather than spawning siblings.
     """
     window = timedelta(seconds=window_seconds)
     alert_hosts = alert.hosts
@@ -206,13 +210,19 @@ def choose_incident(
     for candidate in candidates:
         if candidate.status in CLOSED_STATUSES:
             continue
-        overlap = len(alert_hosts & candidate.hosts)
-        if overlap == 0:
+
+        if alert.src_ip is not None:
+            if alert.src_ip not in candidate.hosts:
+                continue
+        elif not (alert_hosts & candidate.hosts):
             continue
+
         if alert.first_seen > candidate.last_seen + window:
             continue
         if alert.last_seen < candidate.first_seen - window:
             continue
+
+        overlap = len(alert_hosts & candidate.hosts)
         key = (overlap, candidate.last_seen, candidate.incident_id)
         if best is None or key > best:
             best = key

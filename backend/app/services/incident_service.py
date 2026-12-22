@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.models.base import IncidentStatus, Severity
+from app.models.base import IncidentStatus, LogTypeEnum, Severity
 from app.models.tables import (
     Alert,
     Asset,
@@ -497,32 +497,110 @@ def build_graph(db: Session, incident: Incident) -> dict[str, Any]:
             edge["first_seen"] = min(edge["first_seen"], view.first_seen)
             edge["last_seen"] = max(edge["last_seen"], view.last_seen)
 
-    # Flow volume per pair over the incident window, from the stored Zeek events.
+    # Flow volume per (source, destination, port) over the incident window, from
+    # the stored Zeek events. Grouping by port matters: the beacon edge and the
+    # exfiltration edge go between the same two hosts and must not be given the
+    # same weight.
+    flow_by_triple: dict[tuple[str, str, int | None], dict[str, int]] = {}
+    flow_by_pair: dict[tuple[str, str], dict[str, int]] = {}
     if node_stats:
         ips = list(node_stats)
         flow_rows = db.execute(
             select(
                 ZeekEvent.src_ip,
                 ZeekEvent.dst_ip,
+                ZeekEvent.dst_port,
                 func.count(ZeekEvent.id),
                 func.coalesce(func.sum(ZeekEvent.orig_bytes), 0),
                 func.coalesce(func.sum(ZeekEvent.resp_bytes), 0),
             )
             .where(ZeekEvent.src_ip.in_(ips))
             .where(ZeekEvent.dst_ip.in_(ips))
+            # Only conn.log records are flows. Counting ssh.log or http.log rows
+            # here would inflate the edge weight with protocol events.
+            .where(ZeekEvent.log_type == LogTypeEnum.CONN)
             .where(ZeekEvent.ts >= incident.first_seen)
             .where(ZeekEvent.ts <= incident.last_seen)
-            .group_by(ZeekEvent.src_ip, ZeekEvent.dst_ip)
+            .group_by(ZeekEvent.src_ip, ZeekEvent.dst_ip, ZeekEvent.dst_port)
         ).all()
-        flow_by_pair = {
-            (str(src), str(dst)): {"flows": int(count), "orig_bytes": int(orig), "resp_bytes": int(resp)}
-            for src, dst, count, orig, resp in flow_rows
-            if src and dst
-        }
-    else:
-        flow_by_pair = {}
+        for src, dst, port, count, orig, resp in flow_rows:
+            if not src or not dst:
+                continue
+            triple = {"flows": int(count), "orig_bytes": int(orig), "resp_bytes": int(resp)}
+            flow_by_triple[(str(src), str(dst), int(port) if port is not None else None)] = triple
+            pair = flow_by_pair.setdefault((str(src), str(dst)), {"flows": 0, "orig_bytes": 0, "resp_bytes": 0})
+            pair["flows"] += triple["flows"]
+            pair["orig_bytes"] += triple["orig_bytes"]
+            pair["resp_bytes"] += triple["resp_bytes"]
 
-    asset_by_ip: dict[str, Asset] = {}
+    edges: list[dict[str, Any]] = []
+    for (src, dst, port), stats in edge_stats.items():
+        flow = flow_by_triple.get((src, dst, port)) or flow_by_pair.get((src, dst), {})
+        edges.append(
+            {
+                "id": f"{src}->{dst}:{port if port is not None else 'any'}",
+                "src": src,
+                "dst": dst,
+                "dst_port": port,
+                "alert_count": stats["alert_count"],
+                "stages": order_stages(stats["stages"]),
+                "techniques": sorted(stats["techniques"]),
+                "first_seen": stats["first_seen"],
+                "last_seen": stats["last_seen"],
+                "flows": flow.get("flows", 0),
+                "orig_bytes": flow.get("orig_bytes", 0),
+                "resp_bytes": flow.get("resp_bytes", 0),
+                "sampled": False,
+            }
+        )
+
+    # A horizontal scan is reported once, attributed to the host that completed the
+    # pattern. The alert already carries the destinations it saw, so the graph shows
+    # the whole sweep rather than a single edge, marked as sampled from the alert's
+    # own evidence.
+    for alert in alerts:
+        explanation = alert.explanation or {}
+        if explanation.get("detection_type") != "distinct_count":
+            continue
+        if explanation.get("distinct_field") != "dst_ip":
+            continue
+        src_ip = str(alert.src_ip) if alert.src_ip else None
+        if not src_ip:
+            continue
+        for sampled_dst in explanation.get("sample_values") or []:
+            sampled_dst = str(sampled_dst)
+            if sampled_dst in node_stats:
+                continue
+            node_stats[sampled_dst] = {
+                "id": sampled_dst,
+                "ip": sampled_dst,
+                "alert_count": 0,
+                "stages": {alert.attack_stage},
+                "techniques": {alert.mitre_technique} if alert.mitre_technique else set(),
+                "first_seen": alert.first_seen,
+                "last_seen": alert.last_seen,
+            }
+            flow = flow_by_triple.get((src_ip, sampled_dst, alert.dst_port)) or {}
+            edges.append(
+                {
+                    "id": f"{src_ip}->{sampled_dst}:{alert.dst_port if alert.dst_port is not None else 'any'}",
+                    "src": src_ip,
+                    "dst": sampled_dst,
+                    "dst_port": alert.dst_port,
+                    "alert_count": 0,
+                    "stages": order_stages({alert.attack_stage}),
+                    "techniques": [alert.mitre_technique] if alert.mitre_technique else [],
+                    "first_seen": alert.first_seen,
+                    "last_seen": alert.last_seen,
+                    "flows": flow.get("flows", 0),
+                    "orig_bytes": flow.get("orig_bytes", 0),
+                    "resp_bytes": flow.get("resp_bytes", 0),
+                    "sampled": True,
+                }
+            )
+
+    # Rebuild nodes after the sampled sweep may have added hosts.
+    asset_by_ip = {}
     if node_stats:
         for asset in db.scalars(select(Asset).where(Asset.ip.in_(list(node_stats)))).all():
             asset_by_ip[str(asset.ip)] = asset
@@ -548,26 +626,6 @@ def build_graph(db: Session, incident: Incident) -> dict[str, Any]:
                 "techniques": sorted(stats["techniques"]),
                 "first_seen": stats["first_seen"],
                 "last_seen": stats["last_seen"],
-            }
-        )
-
-    edges = []
-    for (src, dst, port), stats in edge_stats.items():
-        flow = flow_by_pair.get((src, dst), {})
-        edges.append(
-            {
-                "id": f"{src}->{dst}:{port if port is not None else 'any'}",
-                "src": src,
-                "dst": dst,
-                "dst_port": port,
-                "alert_count": stats["alert_count"],
-                "stages": order_stages(stats["stages"]),
-                "techniques": sorted(stats["techniques"]),
-                "first_seen": stats["first_seen"],
-                "last_seen": stats["last_seen"],
-                "flows": flow.get("flows", 0),
-                "orig_bytes": flow.get("orig_bytes", 0),
-                "resp_bytes": flow.get("resp_bytes", 0),
             }
         )
 
