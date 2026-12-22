@@ -8,4 +8,4 @@ steps:
   - title: Capture packet evidence
     guidance: Slice relevant PCAP traffic with SHA-256 hash to preserve beacon payloads and DNS query contents.
   - title: Contain compromised host
-    guidance: Request Admin approval to block the C2 channel at lab-router and inspect running processes on the victim.
+    guidance: Request Admin approval to block the C2 channel at the lab responder and inspect running processes on the victim.

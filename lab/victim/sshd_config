@@ -1,0 +1,36 @@
+# SentinelX lab victim sshd configuration.
+#
+# This daemon exists so the detection pipeline sees a real SSH session. The
+# account below is a throwaway lab credential, documented in the README, and the
+# container has no route outside the internal lab network.
+
+Port 22
+AddressFamily inet
+ListenAddress 0.0.0.0
+
+HostKey /etc/ssh/ssh_host_ed25519_key
+HostKey /etc/ssh/ssh_host_rsa_key
+
+# Password authentication is the point: the brute-force stage must be able to fail
+# and the access stage must be able to succeed.
+PubkeyAuthentication no
+PasswordAuthentication yes
+PermitEmptyPasswords no
+PermitRootLogin no
+AllowUsers lab
+
+# No PAM: the image has no PAM stack and the lab needs none.
+UsePAM no
+
+MaxAuthTries 3
+MaxStartups 32:50:100
+LoginGraceTime 20
+ClientAliveInterval 30
+
+LogLevel VERBOSE
+PidFile /run/sshd.pid
+UseDNS no
+PrintMotd no
+X11Forwarding no
+AllowTcpForwarding no
+PermitTunnel no

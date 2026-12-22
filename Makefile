@@ -1,6 +1,21 @@
-.PHONY: up down build logs test ps demo pcap-sample verify-zeek migrate clean
+.PHONY: help up down build logs ps migrate pcap-sample verify-zeek test test-local \
+        demo demo-watch demo-status demo-down alerts reset clean
 
 COMPOSE = docker compose
+DEMO_COMPOSE = $(COMPOSE) -f docker-compose.yml -f docker-compose.demo.yml
+API = http://localhost:8000
+
+help:
+	@echo "SentinelX targets"
+	@echo "  make demo         build and start the full platform plus the staged lab attack"
+	@echo "  make demo-watch   follow the attacker, rule worker and ingestor logs"
+	@echo "  make demo-status  show alert and incident counts for the running demo"
+	@echo "  make alerts       print the newest alerts as JSON from the API"
+	@echo "  make up           start the platform (attacker armed but idle)"
+	@echo "  make test         run the pytest suite in a throwaway backend container"
+	@echo "  make test-local   run the pytest suite on the host (no Docker needed)"
+	@echo "  make verify-zeek  compare Zeek flow counts against tshark on the sample PCAP"
+	@echo "  make reset        stop everything and delete volumes (clean slate)"
 
 up:
 	$(COMPOSE) up -d --build
@@ -26,11 +41,40 @@ pcap-sample:
 verify-zeek:
 	$(COMPOSE) exec sensor python3 /app/scripts/verify_zeek_vs_tshark.py --pcap /app/lab/pcaps/phase1_sample.pcap
 
+# Runs in a throwaway container, so it works on a fresh clone with no stack up.
 test:
-	$(COMPOSE) exec backend pytest -v
+	$(COMPOSE) run --rm --no-deps backend pytest -v
 
+# Same suite on the host, for environments without a Docker daemon.
+test-local:
+	cd backend && PYTHONPATH=.:../shared python -m pytest -v
+
+# The showpiece. Starts the platform, then the attacker container runs the staged
+# chain: recon -> SSH brute force -> successful login -> C2 beaconing -> exfiltration.
 demo:
-	$(COMPOSE) -f docker-compose.yml -f docker-compose.demo.yml up -d --build
+	$(DEMO_COMPOSE) up -d --build
+	@echo ""
+	@echo "SentinelX is starting. The attack begins about 25 seconds in."
+	@echo "  API:      $(API)/docs"
+	@echo "  Follow:   make demo-watch"
+	@echo "  Counts:   make demo-status"
 
-clean:
+demo-watch:
+	$(DEMO_COMPOSE) logs -f --tail=50 attacker rule-worker ingestor
+
+demo-status:
+	@echo "== alerts =="
+	@curl -fsS $(API)/api/v1/alerts/summary | python3 -m json.tool || echo "API not ready"
+	@echo "== zeek events =="
+	@curl -fsS $(API)/api/v1/events/summary | python3 -m json.tool || echo "API not ready"
+
+alerts:
+	@curl -fsS "$(API)/api/v1/alerts?limit=20" | python3 -m json.tool
+
+demo-down:
+	$(DEMO_COMPOSE) down
+
+reset:
 	$(COMPOSE) down -v --remove-orphans
+
+clean: reset

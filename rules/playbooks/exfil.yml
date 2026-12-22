@@ -6,6 +6,6 @@ steps:
   - title: Correlate with prior attack stages
     guidance: Inspect whether exfiltration followed recon, brute force, or C2 beaconing from the same host pair.
   - title: Block egress path
-    guidance: Request Admin approval to block the unauthorized outbound peer on lab-router.
+    guidance: Request Admin approval to block the unauthorized outbound peer on the lab responder.
   - title: Document scope and export incident report
     guidance: Generate the evidence-backed PDF report including timeline, ATT&CK techniques, and PCAP hash.

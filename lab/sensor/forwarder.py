@@ -35,6 +35,72 @@ EVENTS_MAXLEN = int(os.getenv("REDIS_EVENTS_MAXLEN", "200000"))
 DLQ_MAXLEN = int(os.getenv("REDIS_DLQ_MAXLEN", "20000"))
 ZEEK_LOG_DIR = Path(os.getenv("ZEEK_LOG_DIR", "/var/lib/sentinelx/zeek-logs"))
 LOCAL_ZEEK = os.getenv("LOCAL_ZEEK_PATH", "/etc/zeek/sentinelx/local.zeek")
+DATABASE_URL = os.getenv("DATABASE_URL", "")
+
+
+def _db_dsn() -> str | None:
+    """Translate the SQLAlchemy DSN into a libpq one, or None when unset."""
+    if not DATABASE_URL:
+        return None
+    for prefix in ("postgresql+psycopg://", "postgresql+psycopg2://", "postgres+psycopg://"):
+        if DATABASE_URL.startswith(prefix):
+            return "postgresql://" + DATABASE_URL[len(prefix) :]
+    return DATABASE_URL
+
+
+def update_pcap_job(
+    job_id: str | None,
+    status: str,
+    event_count: int | None = None,
+    flow_count: int | None = None,
+    dlq_count: int | None = None,
+    error_message: str | None = None,
+) -> bool:
+    """Write replay progress back to the pcap_jobs row that queued this job.
+
+    The replay worker is the only component that knows when a capture has finished
+    and what it produced, so it owns these columns. Without this the API would
+    report every upload as permanently queued.
+
+    Returns False when the database is not configured or the write failed; the
+    replay itself still succeeded and its counts are in the log line either way.
+    """
+    dsn = _db_dsn()
+    if not dsn or not job_id:
+        return False
+    try:
+        import psycopg
+    except ImportError:  # pragma: no cover - psycopg is installed in the image
+        logger.warning("psycopg unavailable; pcap job %s status not persisted", job_id)
+        return False
+
+    sets = ["status = %s::pcap_job_status"]
+    params: list[object] = [status]
+    for column, value in (
+        ("event_count", event_count),
+        ("flow_count", flow_count),
+        ("dlq_count", dlq_count),
+    ):
+        if value is not None:
+            sets.append(f"{column} = %s")
+            params.append(int(value))
+    if error_message is not None:
+        sets.append("error_message = %s")
+        params.append(error_message[:2000])
+    if status in {"completed", "failed"}:
+        sets.append("completed_at = now()")
+
+    params.append(job_id)
+    sql = f"UPDATE pcap_jobs SET {', '.join(sets)} WHERE id = %s"
+    try:
+        with psycopg.connect(dsn, connect_timeout=5) as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql, params)
+            conn.commit()
+        return True
+    except Exception as exc:
+        logger.warning("Failed to persist pcap job %s status=%s: %s", job_id, status, exc)
+        return False
 
 
 def _push_dlq(client: redis.Redis, source: str, reason: str, raw: str) -> None:
@@ -220,6 +286,7 @@ def run_live_and_replay_loop() -> None:
                     for msg_id, fields in messages:
                         job_id = fields.get("job_id")
                         pcap_path = Path(fields.get("pcap_path", ""))
+                        update_pcap_job(job_id, "processing")
                         try:
                             ev_cnt, fl_cnt, dlq_cnt = replay_pcap(client, pcap_path, capture_id=job_id)
                             logger.info(
@@ -229,9 +296,17 @@ def run_live_and_replay_loop() -> None:
                                 fl_cnt,
                                 dlq_cnt,
                             )
+                            update_pcap_job(
+                                job_id,
+                                "completed",
+                                event_count=ev_cnt,
+                                flow_count=fl_cnt,
+                                dlq_count=dlq_cnt,
+                            )
                         except Exception as exc:
                             logger.exception("Replay failed for job=%s: %s", job_id, exc)
                             _push_dlq(client, "pcap_replay", str(exc), str(fields))
+                            update_pcap_job(job_id, "failed", error_message=str(exc))
                         finally:
                             client.xack(STREAM_PCAP_JOBS, "cg-replay", msg_id)
         except Exception as exc:

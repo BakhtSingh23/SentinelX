@@ -1,0 +1,22 @@
+# SentinelX demo overlay.
+#
+# `make demo` runs docker compose with this file on top of docker-compose.yml.
+# It arms the lab attacker and lets it run the full staged chain:
+#
+#   recon -> SSH brute force -> successful login -> C2 beaconing -> exfiltration
+#
+# Everything stays inside the internal lab network. The attacker container has no
+# route off it, and the runner re-validates every target against LAB_ALLOWED_CIDRS
+# before sending a packet.
+services:
+  attacker:
+    restart: "no"
+    environment:
+      DEMO_MODE: "1"
+      DEMO_STAGE: "all"
+      # Give Zeek, the ingestor and the rule worker time to be listening before
+      # the first packet, so the opening recon alerts land in a warm pipeline.
+      DEMO_START_DELAY_SECONDS: "25"
+    depends_on:
+      victim:
+        condition: service_healthy

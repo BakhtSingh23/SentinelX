@@ -4,7 +4,7 @@ steps:
   - title: Confirm targeted service and account exposure
     guidance: Identify whether SSH, FTP, or HTTP login endpoints were targeted and check server logs for successful logins. Note encrypted SSH auth status is inferred by Zeek heuristics.
   - title: Isolate or block offending source IP
-    guidance: Request Admin approval to block the attacker IP at lab-router to stop ongoing attempts.
+    guidance: Request Admin approval to block the attacker IP at the lab responder to stop ongoing attempts.
   - title: Rotate credentials and enforce MFA / key auth
     guidance: Rotate passwords for any potentially accessed accounts and verify SSH key-only or rate-limited login policy.
   - title: Preserve forensic evidence

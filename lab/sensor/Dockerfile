@@ -22,6 +22,7 @@ RUN pip3 install --no-cache-dir --break-system-packages \
     /app/shared \
     "redis>=5.0,<6.0" \
     "pyyaml>=6.0,<7.0" \
+    "psycopg[binary]>=3.1,<4.0" \
     && chmod +x /entrypoint.sh \
     && mkdir -p /var/lib/sentinelx/zeek-logs /var/lib/sentinelx/pcap-ring /var/lib/sentinelx/uploads
 

@@ -39,6 +39,10 @@ class PcapJobOut(BaseModel):
     error_message: str | None = None
     created_at: datetime
     completed_at: datetime | None = None
+    # Live recount from zeek_events, so a stored count that disagrees with the
+    # events actually present is visible rather than hidden. Null on list views.
+    live_event_count: int | None = None
+    live_flow_count: int | None = None
 
 
 @router.post("/upload", response_model=PcapJobOut, status_code=status.HTTP_202_ACCEPTED)
@@ -116,16 +120,21 @@ def get_pcap_job(job_id: uuid.UUID, db: Session = Depends(get_db)) -> Any:
     job = db.get(PcapJob, job_id)
     if not job:
         raise HTTPException(status_code=404, detail="PCAP job not found")
-    # Refresh real counts from zeek_events table.
-    event_count = db.scalar(
+
+    # The replay worker owns event_count, flow_count, dlq_count and completed_at,
+    # because it is the only component that knows when a capture finished and what
+    # it produced. This endpoint reports those stored values and adds a read-only
+    # recount so a stale row is visible instead of being papered over by a write in
+    # a GET handler.
+    live_events = db.scalar(
         select(func.count(ZeekEvent.id)).where(ZeekEvent.capture_id == job_id)
     ) or 0
-    flow_count = db.scalar(
+    live_flows = db.scalar(
         select(func.count(ZeekEvent.id)).where(
             ZeekEvent.capture_id == job_id,
             ZeekEvent.log_type == LogTypeEnum.CONN,
         )
     ) or 0
-    job.event_count = int(event_count)
-    job.flow_count = int(flow_count)
-    return job
+    return PcapJobOut.model_validate(job).model_copy(
+        update={"live_event_count": int(live_events), "live_flow_count": int(live_flows)}
+    )
