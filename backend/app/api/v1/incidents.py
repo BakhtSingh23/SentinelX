@@ -67,6 +67,7 @@ class AlertRef(BaseModel):
     suppressed: bool
     explanation: dict[str, Any]
     ti_enrichment: dict[str, Any]
+    related_event_ids: list[str] = Field(default_factory=list)
 
 
 class NoteOut(BaseModel):
@@ -214,6 +215,7 @@ def _alert_ref(alert: Any) -> AlertRef:
         suppressed=alert.suppressed,
         explanation=alert.explanation or {},
         ti_enrichment=alert.ti_enrichment or {},
+        related_event_ids=list(alert.related_event_ids or []),
     )
 
 
