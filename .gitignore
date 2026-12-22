@@ -31,8 +31,8 @@ data/reports/
 data/zeek-logs/
 ml/raw_data/
 ml/parquet/
-ml/artifacts/*.joblib
-ml/artifacts/*.pkl
+ml/artifacts/**/*.joblib
+ml/artifacts/**/*.pkl
 !data/ti/local_indicators.json
 
 # Keep small generated test fixtures
