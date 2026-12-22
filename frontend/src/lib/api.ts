@@ -193,6 +193,39 @@ export const api = {
     return request<EventRow[]>(`/api/v1/events?${q.toString()}`)
   },
   eventSummary: () => request<{ total: number; by_log_type: Record<string, number> }>('/api/v1/events/summary'),
+  mlModels: () => request<ModelVersion[]>('/api/v1/ml/models'),
+}
+
+export interface ModelVersion {
+  id: string
+  name: string
+  version: string
+  dataset_name: string
+  split_strategy: string
+  artifact_sha256: string
+  feature_count: number
+  is_active: boolean
+  trained_at: string | null
+  metrics: {
+    dataset?: { flows?: number; sessions?: number; features?: number; digest?: string; by_label?: Record<string, number> }
+    split?: { strategy?: string; train_flows?: number; test_flows?: number; train_sessions?: number; test_sessions?: number }
+    classes?: string[]
+    models?: {
+      isolation_forest?: {
+        trained_on?: number
+        benign_flagged_as_anomaly_rate?: number
+        attack_flagged_as_anomaly_rate?: number
+      }
+      random_forest?: {
+        per_class?: Record<string, { precision: number; recall: number; f1: number; pr_auc: number; false_positive_rate: number; support: number }>
+        confusion_matrix?: { labels: string[]; matrix: number[][] }
+      }
+      hist_gradient_boosting?: {
+        per_class?: Record<string, { precision: number; recall: number; f1: number; pr_auc: number; false_positive_rate: number; support: number }>
+      }
+    }
+    caveats?: string[]
+  }
 }
 
 export interface EventRow {

@@ -54,8 +54,10 @@ def _conn(ts: float, uid: str, src: str, dst: str, dport: int, sport: int, state
         "id.resp_h": dst, "id.resp_p": dport, "proto": proto,
         "duration": duration, "orig_bytes": orig_bytes, "resp_bytes": resp_bytes,
         "conn_state": state,
-        "orig_pkts": max(1, orig_bytes // 1400) + random.randint(0, 2),
-        "resp_pkts": max(1, resp_bytes // 1400) + random.randint(0, 2),
+        # Derived from the record, not from the global RNG: a capture must be
+        # byte-identical for a given seed, or the dataset digest is meaningless.
+        "orig_pkts": max(1, orig_bytes // 1400) + (len(uid) % 3),
+        "resp_pkts": max(1, resp_bytes // 1400) + (len(uid) % 2),
         "history": history,
     }
     if service:

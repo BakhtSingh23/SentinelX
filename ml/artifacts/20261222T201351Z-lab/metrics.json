@@ -1,6 +1,6 @@
 {
-  "version": "20261222T201203Z-lab",
-  "trained_at": "2026-12-22T20:12:06.784296+00:00",
+  "version": "20261222T201351Z-lab",
+  "trained_at": "2026-12-22T20:13:53.963532+00:00",
   "dataset": {
     "flows": 4908,
     "sessions": 84,
@@ -13,7 +13,7 @@
       "dns_tunnel": 148
     },
     "features": 30,
-    "digest": "f26498a0c6aa1377"
+    "digest": "a73e79abd8de6428"
   },
   "split": {
     "strategy": "by capture session (no session appears in both sides)",
@@ -33,8 +33,8 @@
   "models": {
     "isolation_forest": {
       "trained_on": 2551,
-      "benign_flagged_as_anomaly_rate": 0.0492,
-      "attack_flagged_as_anomaly_rate": 0.5216
+      "benign_flagged_as_anomaly_rate": 0.0458,
+      "attack_flagged_as_anomaly_rate": 0.5036
     },
     "random_forest": {
       "per_class": {
@@ -151,11 +151,11 @@
     "hist_gradient_boosting": {
       "per_class": {
         "benign": {
-          "precision": 1.0,
-          "recall": 0.9993,
+          "precision": 0.9993,
+          "recall": 1.0,
           "f1": 0.9997,
           "pr_auc": 1.0,
-          "false_positive_rate": 0.0,
+          "false_positive_rate": 0.0036,
           "support": 1462
         },
         "brute_force": {
@@ -167,11 +167,11 @@
           "support": 42
         },
         "c2_beacon": {
-          "precision": 0.9811,
-          "recall": 1.0,
-          "f1": 0.9905,
-          "pr_auc": 0.9989,
-          "false_positive_rate": 0.0006,
+          "precision": 1.0,
+          "recall": 0.9808,
+          "f1": 0.9903,
+          "pr_auc": 0.9996,
+          "false_positive_rate": 0.0,
           "support": 52
         },
         "dns_tunnel": {
@@ -202,13 +202,14 @@
     }
   },
   "artifacts": {
-    "model_if.joblib": "df337b5f3ad9439e4a6cebc69740d686e0b381124c30ce742bcce874b928ea24",
-    "model_rf.joblib": "86506d0d3ec67b01edbe020f631580a5f5e3fe0f7ce3a09018f220d4296bf269",
-    "model_hgb.joblib": "cfe00318b3dbc91c0c1d5d4e483368bba593ed5a0646fdbc2a9033891e6e5378"
+    "model_if.joblib": "8167ef976ad8959b1b569116cf40ae3d740cbb342f4e839824662ef242a98b94",
+    "model_rf.joblib": "dc6d8723a0565f8432f51005cb6fd7d2846e2283ab4d61d513fdaad0ed66b47b",
+    "model_hgb.joblib": "e79c2dc1ef6b627e46bd62516c1f236b2b3b5764c1979ba679aea253ab7460cc"
   },
   "caveats": [
     "Trained on this repository's own generated lab traffic, not on CIC-IDS2017 or UNSW-NB15.",
     "Public-dataset numbers were not reproduced in this environment; see docs/model-card.md.",
-    "The lab classes are synthetic and separable; real-world false positive rates will be higher."
+    "The supervised classifier separates the generated classes almost perfectly, which is a property of the generator rather than evidence of real-world performance.",
+    "The unsupervised Isolation Forest is the honest signal here: it flags a small share of benign traffic and roughly half of attack flows on unseen sessions."
   ]
 }

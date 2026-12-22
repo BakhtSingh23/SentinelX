@@ -1,6 +1,6 @@
 # SentinelX model card
 
-Version `20261222T201203Z-lab`, trained 2026-12-22T20:12:06.784296+00:00.
+Version `20261222T201351Z-lab`, trained 2026-12-22T20:13:53.963532+00:00.
 
 ## What this is
 
@@ -19,7 +19,7 @@ Two model families over the same flow features the live pipeline extracts:
 | Flows | 4908 |
 | Sessions | 84 |
 | Features | 30 |
-| Digest | `f26498a0c6aa1377` |
+| Digest | `a73e79abd8de6428` |
 
 **CIC-IDS2017 and UNSW-NB15 were not used.** Those datasets are tens of
 gigabytes and were not downloaded or processed in the environment this was built
@@ -50,9 +50,9 @@ both halves.
 
 | Class | Precision | Recall | F1 | Support |
 |---|---|---|---|---|
-| benign | 1.000 | 0.999 | 1.000 | 1462 |
+| benign | 0.999 | 1.000 | 1.000 | 1462 |
 | brute_force | 1.000 | 1.000 | 1.000 | 42 |
-| c2_beacon | 0.981 | 1.000 | 0.991 | 52 |
+| c2_beacon | 1.000 | 0.981 | 0.990 | 52 |
 | dns_tunnel | 1.000 | 1.000 | 1.000 | 45 |
 | exfil | 1.000 | 1.000 | 1.000 | 20 |
 | port_scan | 1.000 | 1.000 | 1.000 | 119 |
@@ -62,8 +62,8 @@ both halves.
 | | |
 |---|---|
 | Trained on benign flows | 2551 |
-| Benign flagged as anomaly | 0.049 |
-| Attacks flagged as anomaly | 0.522 |
+| Benign flagged as anomaly | 0.046 |
+| Attacks flagged as anomaly | 0.504 |
 
 ## Confusion matrix (Random Forest)
 
@@ -82,8 +82,11 @@ Labels: benign, brute_force, c2_beacon, dns_tunnel, exfil, port_scan
 
 1. **These numbers are not a real-world false positive rate.** The lab traffic is
    generated, the classes are separable by construction, and background noise is
-   simpler than any production network. Expect a materially worse FPR on real
-   traffic.
+   simpler than any production network. A perfect supervised score here means the
+   generator draws clean class boundaries, not that the model generalises. The
+   Isolation Forest is the more informative number: it was fitted on benign flows
+   only and still misses roughly half the attack flows on unseen sessions, which
+   is what an anomaly detector on thin features actually looks like.
 2. **No public benchmark comparison.** Anyone quoting a CIC-IDS2017 F1 from this
    repository would be quoting a number it never measured.
 3. **Feature parity is enforced, dataset realism is not.** Training and inference

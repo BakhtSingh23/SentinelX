@@ -68,8 +68,63 @@ class ModelBundle:
                 name: round(float(p), 6) for name, p in zip(self.classifier.classes_, proba)
             }
             result["top_features"] = top_contributing_features(self.classifier, features)
+            shap_top = explain_with_shap(self.classifier, self.feature_names, features)
+            if shap_top:
+                result["shap_top"] = shap_top
 
         return result
+
+
+def explain_with_shap(
+    classifier: Any,
+    feature_names: list[str],
+    features: dict[str, float],
+    limit: int = 5,
+) -> list[dict[str, float]]:
+    """Per-flow SHAP attribution for the predicted class.
+
+    SHAP answers "how much did this flow's own feature values move the prediction",
+    which is a different and better question than global importance. It is wrapped
+    in a guard because it is an optional dependency: when shap is missing or the
+    model type is unsupported, this returns an empty list and the caller falls back
+    to the importance heuristic rather than failing the alert.
+    """
+    try:
+        import numpy as np
+        import shap
+    except ImportError:
+        return []
+
+    try:
+        explainer = shap.TreeExplainer(classifier)
+        vector = np.array([[features[name] for name in feature_names]], dtype=float)
+        values = explainer.shap_values(vector)
+        if isinstance(values, list):
+            proba = classifier.predict_proba(vector)[0]
+            predicted = int(np.argmax(proba))
+            attributions = np.asarray(values[predicted])[0]
+        else:
+            array = np.asarray(values)
+            if array.ndim == 3:
+                proba = classifier.predict_proba(vector)[0]
+                predicted = int(np.argmax(proba))
+                attributions = array[0, :, predicted]
+            else:
+                attributions = array[0]
+    except Exception:
+        return []
+
+    pairs = [
+        {
+            "feature": name,  # type: ignore[dict-item]
+            "value": round(float(features[name]), 6),
+            "shap": round(float(attribution), 6),
+        }
+        for name, attribution in zip(feature_names, attributions)
+        if abs(float(attribution)) > 1e-9
+    ]
+    pairs.sort(key=lambda item: abs(item["shap"]), reverse=True)  # type: ignore[arg-type]
+    return pairs[:limit]
 
 
 def top_contributing_features(
@@ -79,10 +134,10 @@ def top_contributing_features(
 ) -> list[dict[str, float]]:
     """Rank features by global importance times this flow's value.
 
-    This is the cheap, honest explanation: it is not SHAP. It says which features
-    the model leans on most overall and which of those this flow actually has a
-    value for. A SHAP-based attribution is the next step and is tracked as such in
-    the model card rather than being quietly claimed here.
+    The fallback when SHAP is unavailable. It says which features the model leans
+    on most overall and which of those this flow actually carries a value for; it
+    is a coarser statement than a per-flow SHAP attribution, and the alert carries
+    both keys separately so the UI can label which one it is showing.
     """
     importances = getattr(classifier, "feature_importances_", None)
     if importances is None:

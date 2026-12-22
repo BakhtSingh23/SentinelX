@@ -153,6 +153,41 @@ services:
       - platform_net
 
   # ---------------------------------------------------------------------------
+  # ML engine: scores every normalized event with the active model version.
+  # Stays up and idle when no artifact is present rather than inventing scores.
+  # ---------------------------------------------------------------------------
+  ml-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sentinelx}:${POSTGRES_PASSWORD:-sentinelx_dev_pw}@postgres:5432/${POSTGRES_DB:-sentinelx}
+      REDIS_URL: redis://redis:6379/0
+      ML_ARTIFACTS_DIR: /app/ml/artifacts
+      ML_CLASSIFIER: ${ML_CLASSIFIER:-random_forest}
+      ML_CLASSIFIER_THRESHOLD: ${ML_CLASSIFIER_THRESHOLD:-0.75}
+    command: ["python", "-m", "app.workers.ml_worker"]
+    volumes:
+      - ./ml/artifacts:/app/ml/artifacts:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - platform_net
+
+  # ---------------------------------------------------------------------------
   # Air-gapped Isolated Lab (internal: true -> zero external internet or
   # platform_net access from attacker, benign-gen, victim, or sensor)
   # ---------------------------------------------------------------------------
