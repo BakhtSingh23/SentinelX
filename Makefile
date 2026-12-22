@@ -1,5 +1,5 @@
 .PHONY: help up down build logs ps migrate pcap-sample verify-zeek test test-local \
-        demo demo-watch demo-status demo-down alerts incidents ml-train ml-metrics reset clean
+        demo demo-watch demo-status demo-down alerts incidents ml-train ml-metrics bench reset clean
 
 COMPOSE = docker compose
 DEMO_COMPOSE = $(COMPOSE) -f docker-compose.yml -f docker-compose.demo.yml
@@ -18,6 +18,7 @@ help:
 	@echo "  make verify-zeek  compare Zeek flow counts against tshark on the sample PCAP"
 	@echo "  make ml-train     build the dataset, train and evaluate the detection models"
 	@echo "  make ml-metrics   print the stored metrics for the newest model version"
+	@echo "  make bench        measure parse + rule throughput (no stack needed)"
 	@echo "  make reset        stop everything and delete volumes (clean slate)"
 
 up:
@@ -83,6 +84,10 @@ demo-down:
 # Runs on the host: needs scikit-learn, pandas and joblib (pip install -e "backend[ml]").
 ml-train:
 	PYTHONPATH=.:shared python -m ml.train --sessions $${SESSIONS:-14}
+
+# Parse + rule throughput on this machine. No stack needed.
+bench:
+	PYTHONPATH=.:shared python scripts/bench_detection.py
 
 ml-metrics:
 	@latest=$$(ls -1d ml/artifacts/*/ | sort | tail -1); \
