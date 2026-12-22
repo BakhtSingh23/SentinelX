@@ -1,5 +1,5 @@
 .PHONY: help up down build logs ps migrate pcap-sample verify-zeek test test-local \
-        demo demo-watch demo-status demo-down alerts incidents reset clean
+        demo demo-watch demo-status demo-down alerts incidents ml-train ml-metrics reset clean
 
 COMPOSE = docker compose
 DEMO_COMPOSE = $(COMPOSE) -f docker-compose.yml -f docker-compose.demo.yml
@@ -16,6 +16,8 @@ help:
 	@echo "  make test         run the pytest suite in a throwaway backend container"
 	@echo "  make test-local   run the pytest suite on the host (no Docker needed)"
 	@echo "  make verify-zeek  compare Zeek flow counts against tshark on the sample PCAP"
+	@echo "  make ml-train     build the dataset, train and evaluate the detection models"
+	@echo "  make ml-metrics   print the stored metrics for the newest model version"
 	@echo "  make reset        stop everything and delete volumes (clean slate)"
 
 up:
@@ -77,6 +79,14 @@ incidents:
 
 demo-down:
 	$(DEMO_COMPOSE) down
+
+# Runs on the host: needs scikit-learn, pandas and joblib (pip install -e "backend[ml]").
+ml-train:
+	PYTHONPATH=.:shared python -m ml.train --sessions $${SESSIONS:-14}
+
+ml-metrics:
+	@latest=$$(ls -1d ml/artifacts/*/ | sort | tail -1); \
+	echo "$$latest"; python3 -c "import json,sys; d=json.load(open('$${latest}metrics.json')); print(json.dumps({'version': d['version'], 'split': d['split'], 'models': {k: (v if k=='isolation_forest' else {'per_class': v['per_class']}) for k,v in d['models'].items()}}, indent=2))"
 
 reset:
 	$(COMPOSE) down -v --remove-orphans

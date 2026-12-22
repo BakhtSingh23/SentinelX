@@ -30,6 +30,12 @@ dev = [
     "pytest-cov>=5.0,<6.0",
     "ruff>=0.4,<1.0",
 ]
+ml = [
+    "scikit-learn>=1.5,<2.0",
+    "pandas>=2.2,<3.0",
+    "joblib>=1.4,<2.0",
+    "shap>=0.46,<1.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["."]

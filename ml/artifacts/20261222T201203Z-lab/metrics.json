@@ -1,0 +1,214 @@
+{
+  "version": "20261222T201203Z-lab",
+  "trained_at": "2026-12-22T20:12:06.784296+00:00",
+  "dataset": {
+    "flows": 4908,
+    "sessions": 84,
+    "by_label": {
+      "benign": 4013,
+      "port_scan": 373,
+      "brute_force": 183,
+      "c2_beacon": 142,
+      "exfil": 49,
+      "dns_tunnel": 148
+    },
+    "features": 30,
+    "digest": "f26498a0c6aa1377"
+  },
+  "split": {
+    "strategy": "by capture session (no session appears in both sides)",
+    "train_flows": 3168,
+    "test_flows": 1740,
+    "train_sessions": 54,
+    "test_sessions": 30
+  },
+  "classes": [
+    "benign",
+    "brute_force",
+    "c2_beacon",
+    "dns_tunnel",
+    "exfil",
+    "port_scan"
+  ],
+  "models": {
+    "isolation_forest": {
+      "trained_on": 2551,
+      "benign_flagged_as_anomaly_rate": 0.0492,
+      "attack_flagged_as_anomaly_rate": 0.5216
+    },
+    "random_forest": {
+      "per_class": {
+        "benign": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "pr_auc": 1.0,
+          "false_positive_rate": 0.0,
+          "support": 1462
+        },
+        "brute_force": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "pr_auc": 1.0,
+          "false_positive_rate": 0.0,
+          "support": 42
+        },
+        "c2_beacon": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "pr_auc": 1.0,
+          "false_positive_rate": 0.0,
+          "support": 52
+        },
+        "dns_tunnel": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "pr_auc": 1.0,
+          "false_positive_rate": 0.0,
+          "support": 45
+        },
+        "exfil": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "pr_auc": 1.0,
+          "false_positive_rate": 0.0,
+          "support": 20
+        },
+        "port_scan": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "pr_auc": 1.0,
+          "false_positive_rate": 0.0,
+          "support": 119
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "benign",
+          "brute_force",
+          "c2_beacon",
+          "dns_tunnel",
+          "exfil",
+          "port_scan"
+        ],
+        "matrix": [
+          [
+            1462,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            42,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            52,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            45,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            20,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            119
+          ]
+        ]
+      }
+    },
+    "hist_gradient_boosting": {
+      "per_class": {
+        "benign": {
+          "precision": 1.0,
+          "recall": 0.9993,
+          "f1": 0.9997,
+          "pr_auc": 1.0,
+          "false_positive_rate": 0.0,
+          "support": 1462
+        },
+        "brute_force": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "pr_auc": 1.0,
+          "false_positive_rate": 0.0,
+          "support": 42
+        },
+        "c2_beacon": {
+          "precision": 0.9811,
+          "recall": 1.0,
+          "f1": 0.9905,
+          "pr_auc": 0.9989,
+          "false_positive_rate": 0.0006,
+          "support": 52
+        },
+        "dns_tunnel": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "pr_auc": 1.0,
+          "false_positive_rate": 0.0,
+          "support": 45
+        },
+        "exfil": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "pr_auc": 1.0,
+          "false_positive_rate": 0.0,
+          "support": 20
+        },
+        "port_scan": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "pr_auc": 1.0,
+          "false_positive_rate": 0.0,
+          "support": 119
+        }
+      }
+    }
+  },
+  "artifacts": {
+    "model_if.joblib": "df337b5f3ad9439e4a6cebc69740d686e0b381124c30ce742bcce874b928ea24",
+    "model_rf.joblib": "86506d0d3ec67b01edbe020f631580a5f5e3fe0f7ce3a09018f220d4296bf269",
+    "model_hgb.joblib": "cfe00318b3dbc91c0c1d5d4e483368bba593ed5a0646fdbc2a9033891e6e5378"
+  },
+  "caveats": [
+    "Trained on this repository's own generated lab traffic, not on CIC-IDS2017 or UNSW-NB15.",
+    "Public-dataset numbers were not reproduced in this environment; see docs/model-card.md.",
+    "The lab classes are synthetic and separable; real-world false positive rates will be higher."
+  ]
+}
