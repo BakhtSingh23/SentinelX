@@ -1,0 +1,217 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sentinelx}
+      POSTGRES_USER: ${POSTGRES_USER:-sentinelx}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinelx_dev_pw}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sentinelx} -d ${POSTGRES_DB:-sentinelx}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - platform_net
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - platform_net
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sentinelx}:${POSTGRES_PASSWORD:-sentinelx_dev_pw}@postgres:5432/${POSTGRES_DB:-sentinelx}
+      REDIS_URL: redis://redis:6379/0
+      UPLOAD_DIR: /var/lib/sentinelx/uploads
+      PCAP_RING_DIR: /var/lib/sentinelx/pcap-ring
+      EVIDENCE_DIR: /var/lib/sentinelx/evidence
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    ports:
+      - "8000:8000"
+    volumes:
+      - pcap_uploads:/var/lib/sentinelx/uploads
+      - pcap_ring:/var/lib/sentinelx/pcap-ring:ro
+      - evidence_store:/var/lib/sentinelx/evidence
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - platform_net
+
+  ingestor:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sentinelx}:${POSTGRES_PASSWORD:-sentinelx_dev_pw}@postgres:5432/${POSTGRES_DB:-sentinelx}
+      REDIS_URL: redis://redis:6379/0
+    command: ["python", "-m", "app.workers.ingestor"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - platform_net
+
+  # ---------------------------------------------------------------------------
+  # Isolated Lab Networks (internal: true -> zero external internet routing)
+  # ---------------------------------------------------------------------------
+  lab-router:
+    build:
+      context: .
+      dockerfile: lab/router/Dockerfile
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    sysctls:
+      - net.ipv4.ip_forward=1
+    networks:
+      attacker_net:
+        ipv4_address: 172.28.10.1
+      victim_net:
+        ipv4_address: 172.28.20.1
+      platform_net: {}
+
+  sensor:
+    build:
+      context: .
+      dockerfile: lab/sensor/Dockerfile
+      args:
+        ZEEK_IMAGE: ${ZEEK_IMAGE:-zeek/zeek:lts}
+    restart: unless-stopped
+    network_mode: "service:lab-router"
+    depends_on:
+      - lab-router
+      - redis
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      LAB_CAPTURE_IFACE: ${LAB_CAPTURE_IFACE:-any}
+      ZEEK_LOG_DIR: /var/lib/sentinelx/zeek-logs
+      PCAP_RING_DIR: /var/lib/sentinelx/pcap-ring
+    volumes:
+      - zeek_logs:/var/lib/sentinelx/zeek-logs
+      - pcap_ring:/var/lib/sentinelx/pcap-ring
+      - pcap_uploads:/var/lib/sentinelx/uploads:ro
+      - ./lab/pcaps:/app/lab/pcaps:ro
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+
+  victim:
+    build:
+      context: .
+      dockerfile: lab/victim/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - lab-router
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN
+      - NET_BIND_SERVICE
+    networks:
+      victim_net:
+        ipv4_address: 172.28.20.10
+
+  benign-gen:
+    build:
+      context: .
+      dockerfile: lab/benign/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - victim
+    environment:
+      LAB_VICTIM_IP: 172.28.20.10
+      LAB_ALLOWED_CIDRS: 172.28.10.0/24,172.28.20.0/24
+      BENIGN_INTERVAL_SECONDS: "3.0"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN
+    networks:
+      attacker_net:
+        ipv4_address: 172.28.10.20
+
+  attacker:
+    build:
+      context: .
+      dockerfile: lab/attacker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - victim
+    environment:
+      LAB_VICTIM_IP: 172.28.20.10
+      LAB_ALLOWED_CIDRS: 172.28.10.0/24,172.28.20.0/24
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    networks:
+      attacker_net:
+        ipv4_address: 172.28.10.10
+
+networks:
+  platform_net:
+    driver: bridge
+  attacker_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.10.0/24
+  victim_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.20.0/24
+
+volumes:
+  pgdata:
+  redisdata:
+  zeek_logs:
+  pcap_ring:
+  pcap_uploads:
+  evidence_store:

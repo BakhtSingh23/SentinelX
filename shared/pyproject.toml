@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentinelx-shared"
+version = "0.1.0"
+description = "Shared Zeek parser, schemas, IP safety guards, and ML feature extraction for SentinelX"
+requires-python = ">=3.10"
+dependencies = [
+    "pydantic>=2.7,<3.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["sentinelx_shared*"]

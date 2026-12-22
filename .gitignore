@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+dist/
+build/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+
+# Environment & Secrets
+.env
+.env.local
+*.pem
+*.key
+
+# Runtime data & large captures / model weights
+data/runtime/
+data/uploads/
+data/pcaps/
+data/reports/
+data/zeek-logs/
+ml/raw_data/
+ml/parquet/
+ml/artifacts/*.joblib
+ml/artifacts/*.pkl
+!data/ti/local_indicators.json
+
+# Keep small generated test fixtures
+!lab/pcaps/*.pcap
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
