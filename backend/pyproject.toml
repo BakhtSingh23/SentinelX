@@ -29,6 +29,10 @@ dev = [
     "ruff>=0.4,<1.0",
 ]
 
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = [".", "../shared"]

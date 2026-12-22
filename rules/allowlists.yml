@@ -1,0 +1,9 @@
+# SentinelX Suppression Allowlist
+# Entries here suppress matching rule alerts (alert is still logged with suppressed=true).
+entries:
+  # Example (disabled):
+  # - type: ip
+  #   value: 172.28.10.250
+  #   rule_id: null
+  #   reason: "Authorized vulnerability scanner"
+  []

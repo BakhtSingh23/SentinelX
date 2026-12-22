@@ -1,0 +1,33 @@
+id: rule_c2_beaconing
+name: C2 Beaconing Pattern
+enabled: true
+severity: high
+attack_stage: c2
+mitre:
+  tactic: Command and Control
+  technique: T1071.001
+log_types:
+  - conn
+window_seconds: 180
+cooldown_seconds: 90
+confidence: 0.80
+detection:
+  type: beacon_regularity
+  group_by:
+    - src_ip
+    - dst_ip
+    - dst_port
+  match:
+    proto_in:
+      - tcp
+    conn_state_in:
+      - SF
+      - S1
+      - RSTO
+      - RSTR
+      - REJ
+  min_connections: 6
+  min_mean_interval_seconds: 1.5
+  max_mean_interval_seconds: 60.0
+  max_cv: 0.18
+description: "Periodic, low-jitter outbound connections matching automated C2 beaconing intervals."

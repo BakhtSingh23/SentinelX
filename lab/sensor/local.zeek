@@ -14,11 +14,8 @@ redef LogAscii::use_json = T;
 redef Log::default_rotation_interval = 0secs;
 redef Log::flush_interval = 1sec;
 
-# Tighten TCP connection timeouts slightly for lab responsiveness.
+# Tighten TCP/UDP/ICMP inactivity timeouts for fast lab responsiveness.
 redef tcp_inactivity_timeout = 10secs;
 redef tcp_attempt_delay = 2secs;
 redef udp_inactivity_timeout = 10secs;
 redef icmp_inactivity_timeout = 10secs;
-
-# Detect SYN-flood / scan notices natively too (notice.log).
-@load policy/misc/scan

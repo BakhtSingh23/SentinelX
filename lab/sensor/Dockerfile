@@ -21,6 +21,7 @@ COPY scripts/verify_zeek_vs_tshark.py /app/scripts/verify_zeek_vs_tshark.py
 RUN pip3 install --no-cache-dir --break-system-packages \
     /app/shared \
     "redis>=5.0,<6.0" \
+    "pyyaml>=6.0,<7.0" \
     && chmod +x /entrypoint.sh \
     && mkdir -p /var/lib/sentinelx/zeek-logs /var/lib/sentinelx/pcap-ring /var/lib/sentinelx/uploads
 

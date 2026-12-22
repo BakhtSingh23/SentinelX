@@ -1,0 +1,24 @@
+id: rule_port_scan_horizontal
+name: Horizontal Port Scan
+enabled: true
+severity: medium
+attack_stage: recon
+mitre:
+  tactic: Reconnaissance
+  technique: T1046
+log_types:
+  - conn
+window_seconds: 60
+cooldown_seconds: 60
+confidence: 0.82
+detection:
+  type: distinct_count
+  group_by:
+    - src_ip
+    - dst_port
+  distinct_field: dst_ip
+  match:
+    proto_in:
+      - tcp
+  threshold: 5
+description: "Single source swept the same destination port across many distinct target hosts within a short window."

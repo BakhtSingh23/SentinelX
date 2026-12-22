@@ -1,0 +1,11 @@
+category: exfil
+title: Unusual Outbound Data Volume Response
+steps:
+  - title: Quantify transferred volume and destination
+    guidance: Sum orig_bytes per destination IP/port from conn.log and check whether the destination is expected.
+  - title: Correlate with prior attack stages
+    guidance: Inspect whether exfiltration followed recon, brute force, or C2 beaconing from the same host pair.
+  - title: Block egress path
+    guidance: Request Admin approval to block the unauthorized outbound peer on lab-router.
+  - title: Document scope and export incident report
+    guidance: Generate the evidence-backed PDF report including timeline, ATT&CK techniques, and PCAP hash.

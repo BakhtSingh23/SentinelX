@@ -1,0 +1,26 @@
+id: rule_ssh_brute_force
+name: SSH Login Brute Force
+enabled: true
+severity: high
+attack_stage: access
+mitre:
+  tactic: Credential Access
+  technique: T1110.001
+log_types:
+  - ssh
+  - conn
+window_seconds: 120
+cooldown_seconds: 60
+confidence: 0.80
+detection:
+  type: threshold_count
+  group_by:
+    - src_ip
+    - dst_ip
+  match:
+    dst_port: 22
+    proto_in:
+      - tcp
+  threshold: 8
+  infer_success_note: "Encrypted SSH: authentication success or failure is inferred from Zeek ssh.log auth_success heuristics, connection duration, and byte patterns rather than plaintext credentials."
+description: "High volume of SSH login or connection attempts from one source to one target within 2 minutes."

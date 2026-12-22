@@ -1,0 +1,22 @@
+id: rule_dns_tunneling
+name: DNS Tunneling Indicator
+enabled: true
+severity: high
+attack_stage: c2
+mitre:
+  tactic: Command and Control
+  technique: T1071.004
+log_types:
+  - dns
+window_seconds: 120
+cooldown_seconds: 60
+confidence: 0.86
+detection:
+  type: dns_tunnel
+  group_by:
+    - src_ip
+  min_queries: 6
+  min_query_len: 35
+  min_subdomain_entropy: 3.3
+  min_unique_subdomains: 5
+description: "High volume of long, high-entropy unique DNS subdomains indicative of DNS tunneling or DGA exfiltration."

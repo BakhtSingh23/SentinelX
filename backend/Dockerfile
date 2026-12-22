@@ -15,6 +15,7 @@ WORKDIR /app
 
 COPY shared /app/shared
 COPY backend /app/backend
+COPY rules /app/rules
 
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir /app/shared \

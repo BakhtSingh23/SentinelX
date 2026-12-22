@@ -1,0 +1,21 @@
+id: rule_abnormal_conn_rate
+name: Abnormal Connection Rate
+enabled: true
+severity: medium
+attack_stage: dos
+mitre:
+  tactic: Impact
+  technique: T1499
+log_types:
+  - conn
+window_seconds: 30
+cooldown_seconds: 60
+confidence: 0.72
+detection:
+  type: threshold_count
+  group_by:
+    - src_ip
+    - dst_ip
+  match: {}
+  threshold: 60
+description: "Abnormally high connection rate from a single source to a single destination within 30 seconds."

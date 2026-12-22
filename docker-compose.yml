@@ -51,6 +51,7 @@ services:
       - pcap_uploads:/var/lib/sentinelx/uploads
       - pcap_ring:/var/lib/sentinelx/pcap-ring:ro
       - evidence_store:/var/lib/sentinelx/evidence
+      - ./rules:/app/rules:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -89,27 +90,53 @@ services:
     networks:
       - platform_net
 
-  # ---------------------------------------------------------------------------
-  # Isolated Lab Networks (internal: true -> zero external internet routing)
-  # ---------------------------------------------------------------------------
-  lab-router:
+  rule-worker:
     build:
       context: .
-      dockerfile: lab/router/Dockerfile
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sentinelx}:${POSTGRES_PASSWORD:-sentinelx_dev_pw}@postgres:5432/${POSTGRES_DB:-sentinelx}
+      REDIS_URL: redis://redis:6379/0
+      RULES_DIR: /app/rules/detections
+      ALLOWLIST_PATH: /app/rules/allowlists.yml
+    command: ["python", "-m", "app.workers.rule_worker"]
+    volumes:
+      - ./rules:/app/rules:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - platform_net
+
+  # ---------------------------------------------------------------------------
+  # Air-gapped Isolated Lab (internal: true -> zero external internet or
+  # platform_net access from attacker, benign-gen, victim, or sensor)
+  # ---------------------------------------------------------------------------
+  victim:
+    build:
+      context: .
+      dockerfile: lab/victim/Dockerfile
     restart: unless-stopped
     cap_drop:
       - ALL
     cap_add:
       - NET_ADMIN
-      - NET_RAW
-    sysctls:
-      - net.ipv4.ip_forward=1
+      - NET_BIND_SERVICE
     networks:
-      attacker_net:
-        ipv4_address: 172.28.10.1
-      victim_net:
-        ipv4_address: 172.28.20.1
-      platform_net: {}
+      lab_net:
+        ipv4_address: 172.28.20.10
 
   sensor:
     build:
@@ -118,41 +145,56 @@ services:
       args:
         ZEEK_IMAGE: ${ZEEK_IMAGE:-zeek/zeek:lts}
     restart: unless-stopped
-    network_mode: "service:lab-router"
+    network_mode: "service:victim"
     depends_on:
-      - lab-router
-      - redis
+      - victim
     environment:
-      REDIS_URL: redis://redis:6379/0
-      LAB_CAPTURE_IFACE: ${LAB_CAPTURE_IFACE:-any}
+      SENSOR_MODE: capture_only
+      LAB_CAPTURE_IFACE: ${LAB_CAPTURE_IFACE:-eth0}
       ZEEK_LOG_DIR: /var/lib/sentinelx/zeek-logs
       PCAP_RING_DIR: /var/lib/sentinelx/pcap-ring
     volumes:
       - zeek_logs:/var/lib/sentinelx/zeek-logs
       - pcap_ring:/var/lib/sentinelx/pcap-ring
-      - pcap_uploads:/var/lib/sentinelx/uploads:ro
       - ./lab/pcaps:/app/lab/pcaps:ro
+      - ./rules:/app/rules:ro
+      - ./backend:/app/backend:ro
+      - ./scripts:/app/scripts:ro
     cap_drop:
       - ALL
     cap_add:
       - NET_RAW
       - NET_ADMIN
 
-  victim:
+  sensor-forwarder:
     build:
       context: .
-      dockerfile: lab/victim/Dockerfile
+      dockerfile: lab/sensor/Dockerfile
+      args:
+        ZEEK_IMAGE: ${ZEEK_IMAGE:-zeek/zeek:lts}
     restart: unless-stopped
     depends_on:
-      - lab-router
+      redis:
+        condition: service_healthy
+      sensor:
+        condition: service_started
+    environment:
+      SENSOR_MODE: forward_and_replay
+      REDIS_URL: redis://redis:6379/0
+      ZEEK_LOG_DIR: /var/lib/sentinelx/zeek-logs
+    volumes:
+      - zeek_logs:/var/lib/sentinelx/zeek-logs:ro
+      - pcap_uploads:/var/lib/sentinelx/uploads:ro
+      - ./lab/pcaps:/app/lab/pcaps:ro
+      - ./rules:/app/rules:ro
+      - ./backend:/app/backend:ro
+      - ./scripts:/app/scripts:ro
     cap_drop:
       - ALL
-    cap_add:
-      - NET_ADMIN
-      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
     networks:
-      victim_net:
-        ipv4_address: 172.28.20.10
+      - platform_net
 
   benign-gen:
     build:
@@ -164,13 +206,13 @@ services:
     environment:
       LAB_VICTIM_IP: 172.28.20.10
       LAB_ALLOWED_CIDRS: 172.28.10.0/24,172.28.20.0/24
-      BENIGN_INTERVAL_SECONDS: "3.0"
+      BENIGN_INTERVAL_SECONDS: "2.0"
     cap_drop:
       - ALL
-    cap_add:
-      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
     networks:
-      attacker_net:
+      lab_net:
         ipv4_address: 172.28.10.20
 
   attacker:
@@ -186,27 +228,20 @@ services:
     cap_drop:
       - ALL
     cap_add:
-      - NET_ADMIN
       - NET_RAW
     networks:
-      attacker_net:
+      lab_net:
         ipv4_address: 172.28.10.10
 
 networks:
   platform_net:
     driver: bridge
-  attacker_net:
+  lab_net:
     driver: bridge
     internal: true
     ipam:
       config:
-        - subnet: 172.28.10.0/24
-  victim_net:
-    driver: bridge
-    internal: true
-    ipam:
-      config:
-        - subnet: 172.28.20.0/24
+        - subnet: 172.28.0.0/16
 
 volumes:
   pgdata:

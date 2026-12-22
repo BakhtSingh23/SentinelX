@@ -1,0 +1,11 @@
+category: dos
+title: SYN Flood / Abnormal Connection Rate Response
+steps:
+  - title: Confirm impact on victim availability
+    guidance: Check victim HTTP/SSH/DNS health and half-open (S0) ratio from Zeek conn.log.
+  - title: Identify source distribution
+    guidance: Determine whether traffic originates from one host or multiple spoofed/distributed sources.
+  - title: Apply rate limiting or source block
+    guidance: Request Admin approval for lab-router blocking of the offending source IP.
+  - title: Monitor recovery and verify baseline
+    guidance: Confirm connection rate returns to normal baseline before moving incident to Contained/Resolved.

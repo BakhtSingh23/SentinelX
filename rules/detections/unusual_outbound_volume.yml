@@ -1,0 +1,25 @@
+id: rule_unusual_outbound_volume
+name: Unusual Outbound Data Volume
+enabled: true
+severity: high
+attack_stage: exfil
+mitre:
+  tactic: Exfiltration
+  technique: T1041
+log_types:
+  - conn
+window_seconds: 120
+cooldown_seconds: 90
+confidence: 0.82
+detection:
+  type: byte_sum
+  group_by:
+    - src_ip
+    - dst_ip
+  match:
+    proto_in:
+      - tcp
+      - udp
+  byte_field: orig_bytes
+  threshold_bytes: 524288
+description: "Unusually large outbound byte transfer (orig_bytes >= 512 KiB) from one host to another within 2 minutes."

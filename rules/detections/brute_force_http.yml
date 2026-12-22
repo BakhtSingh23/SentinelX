@@ -1,0 +1,31 @@
+id: rule_http_brute_force
+name: HTTP Login Brute Force
+enabled: true
+severity: high
+attack_stage: access
+mitre:
+  tactic: Credential Access
+  technique: T1110.001
+log_types:
+  - http
+window_seconds: 120
+cooldown_seconds: 60
+confidence: 0.88
+detection:
+  type: threshold_count
+  group_by:
+    - src_ip
+    - dst_ip
+  match:
+    method_in:
+      - POST
+      - GET
+    uri_contains_any:
+      - /login
+      - /signin
+      - /auth
+    status_code_in:
+      - 401
+      - 403
+  threshold: 8
+description: "Repeated failed HTTP authentication requests (401/403) targeting login endpoints from one source."

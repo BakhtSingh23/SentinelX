@@ -1,0 +1,25 @@
+id: rule_syn_flood
+name: SYN Flood
+enabled: true
+severity: critical
+attack_stage: dos
+mitre:
+  tactic: Impact
+  technique: T1498.001
+log_types:
+  - conn
+window_seconds: 15
+cooldown_seconds: 30
+confidence: 0.90
+detection:
+  type: threshold_count
+  group_by:
+    - dst_ip
+    - dst_port
+  match:
+    proto_in:
+      - tcp
+    conn_state_in:
+      - S0
+  threshold: 40
+description: "Burst of incomplete half-open TCP SYN connections (Zeek state S0) targeting a host/port."

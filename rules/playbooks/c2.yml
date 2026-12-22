@@ -1,0 +1,11 @@
+category: c2
+title: Command and Control (DNS Tunnel / Beaconing) Response
+steps:
+  - title: Examine DNS query entropy and periodicity metrics
+    guidance: Review matched subdomain lengths, Shannon entropy, unique subdomain count, or beacon inter-arrival CV.
+  - title: Lookup external indicators safely
+    guidance: Run threat intelligence lookup on external IPs/domains only (never send private lab IPs externally).
+  - title: Capture packet evidence
+    guidance: Slice relevant PCAP traffic with SHA-256 hash to preserve beacon payloads and DNS query contents.
+  - title: Contain compromised host
+    guidance: Request Admin approval to block the C2 channel at lab-router and inspect running processes on the victim.

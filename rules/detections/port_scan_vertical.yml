@@ -1,0 +1,31 @@
+id: rule_port_scan_vertical
+name: Vertical Port Scan
+enabled: true
+severity: medium
+attack_stage: recon
+mitre:
+  tactic: Reconnaissance
+  technique: T1046
+log_types:
+  - conn
+window_seconds: 60
+cooldown_seconds: 60
+confidence: 0.85
+detection:
+  type: distinct_count
+  group_by:
+    - src_ip
+    - dst_ip
+  distinct_field: dst_port
+  match:
+    proto_in:
+      - tcp
+    conn_state_in:
+      - S0
+      - REJ
+      - RSTO
+      - RSTR
+      - SF
+      - SH
+  threshold: 12
+description: "Single source probed many distinct TCP destination ports on one target host within a short window."

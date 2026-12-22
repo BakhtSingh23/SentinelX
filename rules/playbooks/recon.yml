@@ -1,0 +1,11 @@
+category: recon
+title: Port Scanning / Reconnaissance Response
+steps:
+  - title: Verify source host identity and authorization
+    guidance: Check whether the source IP is an approved vulnerability scanner or asset in the allowlist.
+  - title: Inspect targeted ports and services
+    guidance: Review conn.log entries to determine which open services responded (SF) versus closed/filtered (REJ/S0).
+  - title: Correlate with follow-on access attempts
+    guidance: Check if reconnaissance escalated to SSH, FTP, or HTTP login brute force against discovered services.
+  - title: Contain if unauthorized
+    guidance: Submit a lab-only block-IP request for Admin approval if traffic originates from an unauthorized host.

@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -41,6 +41,11 @@ class ZeekEventOut(BaseModel):
     resp_pkts: int | None
     conn_state: str | None
     details: dict[str, Any]
+
+    @field_validator("src_ip", "dst_ip", mode="before")
+    @classmethod
+    def _inet_to_str(cls, v: Any) -> str | None:
+        return None if v is None else str(v)
 
 
 @router.get("", response_model=list[ZeekEventOut])
