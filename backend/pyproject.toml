@@ -44,7 +44,7 @@ include = ["app*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = [".", "../shared"]
+pythonpath = [".", "../shared", ".."]
 
 [tool.ruff]
 line-length = 100
