@@ -6,6 +6,7 @@ import uuid
 from collections.abc import Sequence
 
 import redis
+from sentinelx_shared.schemas import NormalizedEvent
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -19,7 +20,6 @@ from app.services.pcap_validation import (
     validate_and_save_pcap,
     validate_pcap_header,
 )
-from sentinelx_shared.schemas import NormalizedEvent
 
 __all__ = [
     "PcapValidationError",

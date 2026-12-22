@@ -26,6 +26,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Protocol
 
+from sentinelx_shared.ip_guards import LabTargetViolation, assert_in_lab_subnets
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -33,7 +34,6 @@ from app.core.config import Settings, get_settings
 from app.models.base import IncidentStatus, ResponseActionStatus, ResponseActionType
 from app.models.tables import Incident, ResponseAction, User
 from app.services import incident_service as incident_svc
-from sentinelx_shared.ip_guards import LabTargetViolation, assert_in_lab_subnets
 
 logger = logging.getLogger(__name__)
 
@@ -70,14 +70,14 @@ class FileBlocklistDriver:
         try:
             with self.path.open(encoding="utf-8") as handle:
                 data = json.load(handle)
-            if not isinstance(data, dict) or not isinstance(data.get("blocked"), dict):
-                raise ValueError("unexpected blocklist structure")
-            return data
         except FileNotFoundError:
             return {"version": 1, "updated_at": None, "blocked": {}}
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             # Refuse rather than overwrite: a corrupt file may still hold live blocks.
             raise FirewallError(f"blocklist {self.path} unreadable: {exc}") from exc
+        if not isinstance(data, dict) or not isinstance(data.get("blocked"), dict):
+            raise FirewallError(f"blocklist {self.path} has an unexpected structure")
+        return data
 
     def _save(self, data: dict[str, Any]) -> None:
         data["updated_at"] = datetime.now(timezone.utc).isoformat()
@@ -144,9 +144,10 @@ def get_driver(settings: Settings | None = None) -> FirewallDriver:
 # --------------------------------------------------------------------------- #
 def _validate_target(ip: str, settings: Settings) -> str:
     try:
-        return str(assert_in_lab_subnets(ip, settings.lab_allowed_cidrs))
+        target = str(assert_in_lab_subnets(ip, settings.lab_allowed_cidrs))
     except LabTargetViolation as exc:
         raise ResponseError(str(exc)) from exc
+    return target
 
 
 def propose(

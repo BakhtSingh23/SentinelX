@@ -20,7 +20,7 @@ from app.api.deps import AdminUser, AnalystUser
 from app.core.config import Settings, get_settings
 from app.core.db import get_db
 from app.models.base import ResponseActionStatus, ResponseActionType
-from app.models.tables import Incident, ResponseAction, User
+from app.models.tables import Incident, ResponseAction
 from app.services import responder
 
 router = APIRouter(tags=["response"])

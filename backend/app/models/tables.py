@@ -244,11 +244,11 @@ class Incident(Base):
     )
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    notes: Mapped[list["IncidentNote"]] = relationship(back_populates="incident", cascade="all, delete-orphan")
-    playbook_items: Mapped[list["PlaybookItem"]] = relationship(
+    notes: Mapped[list[IncidentNote]] = relationship(back_populates="incident", cascade="all, delete-orphan")
+    playbook_items: Mapped[list[PlaybookItem]] = relationship(
         back_populates="incident", cascade="all, delete-orphan"
     )
-    evidence_artifacts: Mapped[list["EvidenceArtifact"]] = relationship(
+    evidence_artifacts: Mapped[list[EvidenceArtifact]] = relationship(
         back_populates="incident", cascade="all, delete-orphan"
     )
 

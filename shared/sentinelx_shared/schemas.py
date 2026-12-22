@@ -56,7 +56,7 @@ class NormalizedEvent(BaseModel):
         return {"payload": self.model_dump_json()}
 
     @classmethod
-    def from_stream_dict(cls, fields: dict[bytes | str, bytes | str]) -> "NormalizedEvent":
+    def from_stream_dict(cls, fields: dict[bytes | str, bytes | str]) -> NormalizedEvent:
         raw = fields.get("payload") or fields.get(b"payload")
         if raw is None:
             raise ValueError("Missing 'payload' field in stream message")

@@ -44,7 +44,7 @@ class UserOut(BaseModel):
     role: str
 
     @classmethod
-    def from_user(cls, user: User) -> "UserOut":
+    def from_user(cls, user: User) -> UserOut:
         return cls(id=str(user.id), username=user.username, email=user.email, role=user.role.value)
 
 

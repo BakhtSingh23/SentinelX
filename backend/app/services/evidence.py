@@ -19,10 +19,9 @@ import json
 import logging
 import struct
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
-from typing import Iterable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -295,8 +294,9 @@ def collect_incident_evidence(
         source = candidate
         break
     if source is None:
-        result["warnings"] = list(result["warnings"]) + [  # type: ignore[arg-type]
-            f"no capture available in {settings.pcap_ring_dir}; PCAP slice not produced"
+        result["warnings"] = [  # type: ignore[assignment]
+            *list(result["warnings"]),
+            f"no capture available in {settings.pcap_ring_dir}; PCAP slice not produced",
         ]
     else:
         slice_path = evidence_dir / f"slice_{incident.id}.pcap"
@@ -309,7 +309,7 @@ def collect_incident_evidence(
                 end_ts=incident.last_seen.timestamp(),
             )
         except EvidenceError as exc:
-            result["warnings"] = list(result["warnings"]) + [str(exc)]  # type: ignore[arg-type]
+            result["warnings"] = [*list(result["warnings"]), str(exc)]  # type: ignore[assignment]
         else:
             artifact = _register(
                 db,

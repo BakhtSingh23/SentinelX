@@ -18,7 +18,6 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import (
-    KeepTogether,
     Paragraph,
     SimpleDocTemplate,
     Spacer,
@@ -206,7 +205,7 @@ def build_report(
     if not timeline:
         story.append(Paragraph("No timeline entries were recorded for this case.", styles["body"]))
     else:
-        rows = [["Time (UTC)", "Kind", "Event", "Detail"]]
+        rows = [["Time (timezone.utc)", "Kind", "Event", "Detail"]]
         for entry in timeline[:40]:
             detail = entry.get("detail")
             if isinstance(detail, dict):

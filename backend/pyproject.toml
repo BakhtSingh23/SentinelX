@@ -46,6 +46,5 @@ include = ["app*"]
 testpaths = ["tests"]
 pythonpath = [".", "../shared", ".."]
 
-[tool.ruff]
-line-length = 100
-target-version = "py312"
+# Lint configuration lives in ruff.toml at the repository root so one run covers
+# backend/, shared/ and ml/ with the same rules.

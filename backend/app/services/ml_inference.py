@@ -65,7 +65,7 @@ class ModelBundle:
             result["label"] = self.classes[index]
             result["confidence"] = round(float(proba[index]), 6)
             result["class_probabilities"] = {
-                name: round(float(p), 6) for name, p in zip(self.classifier.classes_, proba)
+                name: round(float(p), 6) for name, p in zip(self.classifier.classes_, proba, strict=False)
             }
             result["top_features"] = top_contributing_features(self.classifier, features)
             shap_top = explain_with_shap(self.classifier, self.feature_names, features)
@@ -120,7 +120,7 @@ def explain_with_shap(
             "value": round(float(features[name]), 6),
             "shap": round(float(attribution), 6),
         }
-        for name, attribution in zip(feature_names, attributions)
+        for name, attribution in zip(feature_names, attributions, strict=False)
         if abs(float(attribution)) > 1e-9
     ]
     pairs.sort(key=lambda item: abs(item["shap"]), reverse=True)  # type: ignore[arg-type]
@@ -143,7 +143,7 @@ def top_contributing_features(
     if importances is None:
         return []
     pairs = []
-    for name, importance in zip(FLOW_FEATURE_NAMES, importances):
+    for name, importance in zip(FLOW_FEATURE_NAMES, importances, strict=False):
         value = float(features.get(name, 0.0))
         if value == 0.0:
             continue

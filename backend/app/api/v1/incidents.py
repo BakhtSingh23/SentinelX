@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -367,7 +367,6 @@ def toggle_playbook_item(
     if item is None or item.incident_id != incident.id:
         raise HTTPException(status_code=404, detail="Playbook item not found")
 
-    from datetime import timezone
 
     item.completed = payload.completed
     item.completed_by = user.id if payload.completed else None

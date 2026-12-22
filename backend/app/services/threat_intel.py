@@ -15,19 +15,20 @@ import asyncio
 import csv
 import ipaddress
 import logging
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Iterable, Protocol, Sequence
+from typing import Any, Protocol
 
 import httpx
+from sentinelx_shared.ip_guards import is_public_routable_ip
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.models.base import IndicatorType
 from app.models.tables import ThreatIntelCache
-from sentinelx_shared.ip_guards import is_public_routable_ip
 
 logger = logging.getLogger(__name__)
 
@@ -384,7 +385,7 @@ class ThreatIntelService:
             return_exceptions=True,
         )
         verdicts: list[ProviderVerdict] = []
-        for provider, outcome in zip(providers, results):
+        for provider, outcome in zip(providers, results, strict=False):
             if isinstance(outcome, BaseException):
                 verdicts.append(
                     ProviderVerdict(provider=provider.name, error=f"{type(outcome).__name__}: {outcome}")

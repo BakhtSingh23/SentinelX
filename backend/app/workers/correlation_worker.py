@@ -130,7 +130,7 @@ class CorrelationWorker:
                         try:
                             self._handle(fields.get("alert_id", ""))
                         except Exception as exc:
-                            logger.exception("correlation failed for %s: %s", message_id, exc)
+                            logger.exception("correlation failed for %s", message_id)
                             push_dlq(
                                 self.redis,
                                 self.settings.redis_stream_dlq,
@@ -142,8 +142,8 @@ class CorrelationWorker:
                         ack_ids.append(message_id)
                     if ack_ids:
                         self.redis.xack(self.settings.redis_stream_alerts, GROUP_NAME, *ack_ids)
-            except Exception as exc:
-                logger.exception("correlation loop error: %s", exc)
+            except Exception:
+                logger.exception("correlation loop error")
                 time.sleep(1.0)
 
 

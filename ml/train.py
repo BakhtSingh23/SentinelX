@@ -27,7 +27,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
-from sklearn.ensemble import HistGradientBoostingClassifier, IsolationForest, RandomForestClassifier
+from sklearn.ensemble import (
+    HistGradientBoostingClassifier,
+    IsolationForest,
+    RandomForestClassifier,
+)
 from sklearn.metrics import (
     average_precision_score,
     confusion_matrix,
@@ -162,8 +166,8 @@ def train(dataset: Dataset, out_root: Path, version: str | None = None) -> Path:
         "dataset": dataset.summary(),
         "split": {
             "strategy": "by capture session (no session appears in both sides)",
-            "train_flows": int(len(train_idx)),
-            "test_flows": int(len(test_idx)),
+            "train_flows": len(train_idx),
+            "test_flows": len(test_idx),
             "train_sessions": len({dataset.sessions[i] for i in train_idx}),
             "test_sessions": len({dataset.sessions[i] for i in test_idx}),
         },

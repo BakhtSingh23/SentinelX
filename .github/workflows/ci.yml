@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (lint, tests, migrations)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sentinelx
+          POSTGRES_PASSWORD: sentinelx_ci_pw
+          POSTGRES_DB: sentinelx
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U sentinelx"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://sentinelx:sentinelx_ci_pw@localhost:5432/sentinelx
+      REDIS_URL: redis://localhost:6379/0
+      JWT_SECRET_KEY: ci-only-secret-not-used-outside-ci-000000000000
+      INITIAL_ADMIN_PASSWORD: ci-admin-password
+      INITIAL_ANALYST_PASSWORD: ci-analyst-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            backend/pyproject.toml
+            shared/pyproject.toml
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ./shared -e "./backend[dev,ml]"
+      - name: Lint
+        run: ruff check backend/app shared/sentinelx_shared ml
+      - name: Unit tests
+        working-directory: backend
+        run: pytest -q
+      - name: Migrations apply to an empty database
+        working-directory: backend
+        run: alembic upgrade head
+      - name: Migrations are the source of truth for the models
+        working-directory: backend
+        run: alembic check
+
+  frontend:
+    name: Console (typecheck, unit tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  ml-pipeline:
+    name: ML pipeline (train, evaluate, assert the artifact)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ./shared -e "./backend[ml]"
+      - name: Train on the generated lab dataset
+        run: PYTHONPATH=.:shared python -m ml.train --sessions 4 --out /tmp/ml-artifacts --version ci-smoke
+      - name: The run must produce metrics, a model card and the honest caveats
+        run: |
+          python - <<'PY'
+          import json, pathlib, sys
+          run = pathlib.Path('/tmp/ml-artifacts/ci-smoke')
+          metrics = json.loads((run / 'metrics.json').read_text())
+          card = (run / 'model_card.md').read_text()
+          split = metrics['split']
+          problems = []
+          if not split['strategy'].startswith('by capture session'):
+              problems.append('split strategy is not session-based')
+          if split['train_sessions'] + split['test_sessions'] != metrics['dataset']['sessions']:
+              problems.append('the split does not account for every session exactly once')
+          if split['test_flows'] == 0:
+              problems.append('no flows in the test split')
+          for name in ('isolation_forest', 'random_forest'):
+              if name not in metrics['models']:
+                  problems.append(f'{name} produced no metrics')
+          for label, row in metrics['models']['random_forest']['per_class'].items():
+              for key in ('precision', 'recall', 'f1', 'pr_auc', 'false_positive_rate', 'support'):
+                  if key not in row:
+                      problems.append(f'{label} is missing {key}')
+          if not metrics['caveats']:
+              problems.append('the run recorded no caveats')
+          # The card must say the public benchmarks were not run, in whatever wording.
+          lowered = card.lower()
+          if 'cic-ids2017' not in lowered or 'no public-dataset metric is claimed' not in lowered:
+              problems.append('model card does not state the public-dataset caveat')
+          print(json.dumps(problems, indent=2))
+          sys.exit(1 if problems else 0)
+          PY

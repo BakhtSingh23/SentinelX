@@ -1,0 +1,30 @@
+# One config at the repo root so a run over backend/, shared/ and ml/ uses the same rules.
+line-length = 100
+target-version = "py310"
+
+[lint]
+# Explicit rather than "everything": a ruleset the team can keep green is worth more than
+# one that looks strict and gets ignored. EXE and BLE are deliberately out: the working
+# tree in this environment has the executable bit set on every file, and the parsers catch
+# broadly on purpose (see the per-file ignores below).
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "RUF", "TRY"]
+ignore = [
+    # FastAPI's dependency idiom is Depends() as a default argument.
+    "B008",
+    # A plain ValueError from a validation helper reads better than inventing an exception
+    # class per field; the API layer maps it to a 4xx.
+    "TRY004",
+    # One-line domain messages ("Target IP is outside the lab subnets") are clearer at the
+    # raise site than a bespoke exception class per message.
+    "TRY003",
+    # StrEnum is 3.11+; this project supports 3.10, so str+Enum stays.
+    "UP042",
+]
+
+[lint.per-file-ignores]
+# These must never crash the pipeline on one malformed line: catching broadly, recording
+# the failure and moving on is the correct behaviour, not an oversight.
+"shared/sentinelx_shared/zeek_parser.py" = ["BLE001"]
+"backend/app/services/ingestion.py" = ["BLE001"]
+"backend/app/services/rule_engine.py" = ["BLE001"]
+"backend/app/workers/*.py" = ["BLE001"]

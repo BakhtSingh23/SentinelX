@@ -16,9 +16,9 @@ import os
 import signal
 import socket
 import time
-from datetime import datetime
 from pathlib import Path
 
+from sentinelx_shared.schemas import NormalizedEvent
 from sqlalchemy import select
 
 from app.core.config import get_settings
@@ -28,7 +28,6 @@ from app.models.base import AlertEngine
 from app.models.tables import MLModel
 from app.services.alert_writer import AlertCandidate, upsert_alert
 from app.services.ml_inference import ModelBundle, ModelLoadError, latest_model_dir, load_bundle
-from sentinelx_shared.schemas import NormalizedEvent
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
@@ -102,8 +101,8 @@ class MLWorker:
             return
         try:
             self.bundle = load_bundle(model_dir, prefer=CLASSIFIER_PREFERENCE)
-        except ModelLoadError as exc:
-            logger.error("refusing to load %s: %s", model_dir, exc)
+        except ModelLoadError:
+            logger.exception("refusing to load %s", model_dir)
             self.bundle = None
             return
         try:
@@ -272,8 +271,8 @@ class MLWorker:
                     continue
                 for _stream, messages in response:
                     self._process(messages)
-            except Exception as exc:
-                logger.exception("ML worker loop error: %s", exc)
+            except Exception:
+                logger.exception("ML worker loop error")
                 time.sleep(1.0)
 
 

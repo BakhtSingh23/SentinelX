@@ -9,6 +9,7 @@ import socket
 import time
 from pathlib import Path
 
+from sentinelx_shared.schemas import NormalizedEvent
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,7 +19,6 @@ from app.core.redis import ensure_consumer_group, get_redis_client, publish_stre
 from app.models.base import AlertEngine, Severity
 from app.models.tables import Alert, AllowlistEntry
 from app.services.rule_engine import RuleAlertCandidate, RuleEngine
-from sentinelx_shared.schemas import NormalizedEvent
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
@@ -177,8 +177,8 @@ class RuleWorker:
 
                     if ack_ids:
                         self.redis.xack(self.settings.redis_stream_events, GROUP_NAME, *ack_ids)
-            except Exception as exc:
-                logger.exception("Error in rule worker loop: %s", exc)
+            except Exception:
+                logger.exception("Error in rule worker loop")
                 time.sleep(1.0)
 
 

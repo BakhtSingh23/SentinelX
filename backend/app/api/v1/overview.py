@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import AnalystUser
 from app.api.v1.alerts import AlertOut
 from app.core.db import get_db
-from app.models.base import AlertEngine, IncidentStatus, LogTypeEnum, Severity
+from app.models.base import IncidentStatus, LogTypeEnum
 from app.models.tables import Alert, Incident, ZeekEvent
 
 router = APIRouter(prefix="/overview", tags=["overview"])

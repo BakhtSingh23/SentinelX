@@ -11,10 +11,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.deps import AdminUser
 from app.core.config import Settings, get_settings
 from app.core.db import get_db
 from app.core.redis import get_redis_client
-from app.api.deps import AdminUser
 from app.models.tables import Alert
 from app.services.rule_engine import load_rules_from_dir
 

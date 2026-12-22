@@ -8,11 +8,12 @@ import signal
 import socket
 import time
 
+from sentinelx_shared.schemas import NormalizedEvent
+
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.core.redis import ensure_consumer_group, get_redis_client, push_dlq
 from app.services.ingestion import batch_insert_events
-from sentinelx_shared.schemas import NormalizedEvent
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
@@ -109,8 +110,8 @@ class IngestorWorker:
                     continue
                 for _, messages in resp:
                     self._process_messages(messages)
-            except Exception as exc:
-                logger.exception("Error in ingestor loop: %s", exc)
+            except Exception:
+                logger.exception("Error in ingestor loop")
                 time.sleep(1.0)
 
 
