@@ -127,3 +127,13 @@ jobs:
           print(json.dumps(problems, indent=2))
           sys.exit(1 if problems else 0)
           PY
+
+  compose:
+    name: Compose files render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Base stack validates
+        run: docker compose -f docker-compose.yml config --quiet
+      - name: Demo overlay validates
+        run: docker compose -f docker-compose.yml -f docker-compose.demo.yml config --quiet
