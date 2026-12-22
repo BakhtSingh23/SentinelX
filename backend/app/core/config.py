@@ -32,6 +32,19 @@ class Settings(BaseSettings):
     # Security / CORS
     allowed_origins: str = "http://localhost:5173,http://localhost:8080"
 
+    # Authentication
+    jwt_secret_key: str = "change_me_generate_a_64_char_random_hex_secret"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = Field(default=30, ge=1, le=1440)
+    refresh_token_expire_days: int = Field(default=7, ge=1, le=90)
+    bcrypt_rounds: int = Field(default=12, ge=4, le=16)
+    initial_admin_username: str = "admin"
+    initial_admin_password: str = "change_me_admin_password"
+    initial_analyst_username: str = "analyst"
+    initial_analyst_password: str = "change_me_analyst_password"
+    auth_max_failed_attempts: int = Field(default=5, ge=1, le=100)
+    auth_lockout_seconds: int = Field(default=300, ge=30, le=86400)
+
     # PCAP Uploads & Storage
     max_pcap_upload_mb: int = Field(default=100, ge=1, le=1024)
     upload_dir: Path = Path("/var/lib/sentinelx/uploads")
@@ -52,6 +65,24 @@ class Settings(BaseSettings):
     @property
     def allowed_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
+
+    @property
+    def is_development(self) -> bool:
+        return self.environment.lower() in {"development", "dev", "local", "test"}
+
+    @property
+    def uses_default_secrets(self) -> bool:
+        """True while the shipped placeholder secrets are still in place."""
+        placeholders = {
+            "change_me_generate_a_64_char_random_hex_secret",
+            "change_me_admin_password",
+            "change_me_analyst_password",
+        }
+        return (
+            self.jwt_secret_key in placeholders
+            or self.initial_admin_password in placeholders
+            or self.initial_analyst_password in placeholders
+        )
 
 
 @lru_cache

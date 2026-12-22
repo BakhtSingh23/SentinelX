@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.db import get_db
 from app.core.redis import get_redis_client
+from app.api.deps import AdminUser
 from app.models.tables import Alert
 from app.services.rule_engine import load_rules_from_dir
 
@@ -40,13 +41,26 @@ def list_rules(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
 
 
 @router.post("/reload")
-def reload_rules(settings: Settings = Depends(get_settings)) -> dict[str, Any]:
+def reload_rules(
+    admin: AdminUser,
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Signal the rule workers to reload YAML from disk.
+
+    Administrator only: this changes what the detection pipeline will alert on.
+    The workers poll the signal key and re-validate the files themselves, so a bad
+    rule file surfaces in the worker log rather than in this response.
+    """
     rules = load_rules_from_dir(RULES_DIR)
-    if not rules:
-        raise HTTPException(status_code=404, detail=f"No rules found in {RULES_DIR}")
     try:
         r = get_redis_client(settings)
         r.set("sentinelx:rules:reload_ts", str(time.time()))
-    except Exception:
-        pass
-    return {"reloaded_count": len(rules), "rules": [r.id for r in rules]}
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503, detail=f"Rule reload signal could not be published: {exc}"
+        ) from exc
+    return {
+        "reloaded_count": len(rules),
+        "rules": [r.id for r in rules],
+        "requested_by": admin.username,
+    }
